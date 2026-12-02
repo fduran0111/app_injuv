@@ -192,7 +192,9 @@ fun InjuvApp(
     // El super tutor puede pasar lista en todos los voluntariados de su organización.
     val tutorPrograms = if (esSuperTutor) orgOportunidades else tutorias
     val isTutorMode = tutorPrograms.isNotEmpty()
-    val puedePasarLista = { id: Int -> esSuperTutor || tutorias.any { it.id == id } }
+    // Solo se gestionan los programas que la cuenta realmente tutorea: un acceso heredado
+    // (p. ej. una postulación de antes de ser cuenta organización) queda en solo lectura.
+    val puedePasarLista = { id: Int -> tutorPrograms.any { it.id == id } }
     val orgProfile = org.detalle?.aOrgProfile() ?: OrgProfile(name = orgRef?.nombre.orEmpty())
     LaunchedEffect(org, orgVersion) {
         if (orgRef != null) org.cargar()
