@@ -97,7 +97,6 @@ import com.injuv.voluntariado.screens.AttendanceRoute
 import com.injuv.voluntariado.screens.AuthScreen
 import com.injuv.voluntariado.data.api.Notificacion
 import com.injuv.voluntariado.screens.CertificadosScreen
-import com.injuv.voluntariado.screens.DocumentsScreen
 import com.injuv.voluntariado.screens.EditOrgScreen
 import com.injuv.voluntariado.screens.EditProfileScreen
 import com.injuv.voluntariado.screens.ForumScreen
@@ -126,7 +125,6 @@ private val screensWithBottomNav = setOf(
     "news",
     "profile",
     "mis_voluntariados",
-    "documents",
     "academy",
     "library",
     "tutor_list",
@@ -404,6 +402,7 @@ fun InjuvApp(
                                 menuOpen = false
                                 navController.navigate("edit_profile")
                             },
+                            onLogout = { logout() },
                             profile = userProfile,
                         )
                     }
@@ -414,7 +413,6 @@ fun InjuvApp(
                             onDarkThemeChange = onDarkThemeChange,
                             onBack = { navController.popBackStack() },
                             onNavigate = { route -> navController.navigate(route) },
-                            onLogout = { logout() },
                             certificadosCount = postulaciones.count { it.tiene_certificado } + (usuario?.certificados_personales?.size ?: 0),
                             notificacionesSubtitle = if (!notifPrefs.activas) "Desactivadas"
                                 else "Activadas · ${notifPrefs.tiposActivos()} ${if (notifPrefs.tiposActivos() == 1) "tipo" else "tipos"}",
@@ -663,9 +661,6 @@ fun InjuvApp(
                             newsId = id,
                             onBack = { navController.popBackStack() },
                         )
-                    }
-                    composable("documents") {
-                        DocumentsScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)
                     }
                     composable("academy") {
                         AcademyScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)

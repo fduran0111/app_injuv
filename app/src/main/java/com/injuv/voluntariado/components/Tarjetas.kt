@@ -358,3 +358,21 @@ fun TarjetaDocumento(
         }
     }
 }
+
+private val CATEGORIAS_ACADEMIA = mapOf(
+    "guias_manuales" to "Guías y manuales",
+    "plantillas_formatos" to "Plantillas y formatos",
+    "videos_tutoriales" to "Videos tutoriales",
+)
+
+/** Documento con su etiqueta (temática en Biblioteca, categoría traducida en Academia). */
+@Composable
+fun DocumentCard(doc: Documento, onDescargar: () -> Unit, modifier: Modifier = Modifier) {
+    val etiqueta = if (doc.seccion == "academia") {
+        doc.categoria?.let { CATEGORIAS_ACADEMIA[it] ?: it.replaceFirstChar { c -> c.uppercase() } }
+    } else {
+        doc.tematica_nombre
+    }
+    TarjetaDocumento(doc, onDescargar = onDescargar, modifier = modifier, etiqueta = etiqueta)
+}
+

@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Edit
@@ -24,13 +23,11 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,15 +55,12 @@ fun SettingsScreen(
     onDarkThemeChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onNavigate: (String) -> Unit = {},
-    onLogout: () -> Unit = {},
     /** Certificados de voluntariado + personales, para el subtítulo. */
     certificadosCount: Int = 0,
     /** Subtítulo del acceso a las preferencias de notificaciones. */
     notificacionesSubtitle: String = "Recibir alertas y elegir tipos",
 ) {
     val T = LocalAppColors.current
-    var showLogoutConfirm by remember { mutableStateOf(false) }
-
     Column(modifier = Modifier.fillMaxSize()) {
         SubHeader(
             titulo = "Configuración",
@@ -184,31 +178,7 @@ fun SettingsScreen(
                     )
                 }
             }
-
-            Spacer(Modifier.height(22.dp))
-            SettingsRow(
-                icon = Icons.AutoMirrored.Filled.Logout,
-                title = "Cerrar sesión",
-                subtitle = "Salir de la aplicación",
-                onClick = { showLogoutConfirm = true },
-            )
         }
-    }
-
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("¿Cerrar sesión?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
-            text = { Text("Tendrás que ingresar de nuevo para continuar.", fontFamily = InstrumentSans) },
-            confirmButton = {
-                TextButton(onClick = { showLogoutConfirm = false; onLogout() }) {
-                    Text("Cerrar sesión", color = T.coral)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) { Text("Cancelar") }
-            },
-        )
     }
 }
 

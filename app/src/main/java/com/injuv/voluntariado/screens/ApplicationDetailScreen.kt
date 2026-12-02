@@ -51,6 +51,7 @@ import com.injuv.voluntariado.components.DatoIcono
 import com.injuv.voluntariado.components.BotonPrimario
 import com.injuv.voluntariado.components.BotonCirculo
 import com.injuv.voluntariado.components.Avatar
+import com.injuv.voluntariado.components.DocumentCard
 import com.injuv.voluntariado.components.descargarArchivo
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ArrowBack

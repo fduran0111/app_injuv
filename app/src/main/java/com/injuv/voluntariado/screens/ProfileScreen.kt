@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
@@ -112,6 +113,7 @@ fun ProfileScreen(
     onToggleMenu: () -> Unit,
     onVoluntariados: () -> Unit,
     onEditProfile: () -> Unit = {},
+    onLogout: () -> Unit = {},
     profile: UserProfile = UserProfile(),
 ) {
     val T = LocalAppColors.current
@@ -127,6 +129,7 @@ fun ProfileScreen(
     val pendientesCalificar = todas.filter { it.pendienteCalificarOrg() }
     var eligiendoCalificar by remember { mutableStateOf(false) }
     var calificando by remember { mutableStateOf<PostulacionUsuario?>(null) }
+    var cerrandoSesion by remember { mutableStateOf(false) }
 
     val displayName = usuario?.nombreCompleto?.ifBlank { null } ?: profile.name.ifBlank { "Voluntario" }
     LazyColumn(
@@ -291,8 +294,27 @@ fun ProfileScreen(
         }
 
         item {
+            TextButton(onClick = { cerrandoSesion = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text("Cerrar sesión", color = T.coral, fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = T.coral, modifier = Modifier.size(16.dp))
+            }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (cerrandoSesion) {
+        AlertDialog(
+            onDismissRequest = { cerrandoSesion = false },
+            title = { Text("¿Cerrar sesión?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
+            text = { Text("Tendrás que ingresar de nuevo para continuar.", fontFamily = InstrumentSans) },
+            confirmButton = {
+                TextButton(onClick = { cerrandoSesion = false; onLogout() }) {
+                    Text("Cerrar sesión", color = T.coral)
+                }
+            },
+            dismissButton = { TextButton(onClick = { cerrandoSesion = false }) { Text("Cancelar") } },
+        )
     }
 
     // Selector de voluntariado cuando hay más de uno pendiente de calificar.

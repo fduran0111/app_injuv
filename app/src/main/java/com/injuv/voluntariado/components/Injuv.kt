@@ -791,8 +791,8 @@ fun CabeceraPerfil(
             Spacer(Modifier.weight(1f))
             LogoInjuv(Modifier.height(26.dp))
             Spacer(Modifier.weight(1f))
-            accionesExtra()
             AccionesCuenta(onAlertas)
+            accionesExtra()
         }
         Tarjeta(
             modifier = Modifier

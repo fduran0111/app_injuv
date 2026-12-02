@@ -16,6 +16,7 @@ import com.injuv.voluntariado.components.SubHeader
 import com.injuv.voluntariado.components.EstadoCarga
 import com.injuv.voluntariado.components.FilterChipsRow
 import com.injuv.voluntariado.components.Vacio
+import com.injuv.voluntariado.components.DocumentCard
 import com.injuv.voluntariado.components.descargarArchivo
 import com.injuv.voluntariado.components.rememberCarga
 import com.injuv.voluntariado.data.api.ApiClient
