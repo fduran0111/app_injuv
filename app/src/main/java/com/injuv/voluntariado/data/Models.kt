@@ -127,11 +127,6 @@ data class ForumMessage(
     val fijado: Boolean = false,
 )
 
-data class Skill(
-    val name: String,
-    val level: Int,
-)
-
 data class PrivacySettings(
     val volunteerHours: Boolean = true,
     val age: Boolean = true,
@@ -140,7 +135,6 @@ data class PrivacySettings(
     val location: Boolean = true,
     val aboutMe: Boolean = true,
     val volunteerExperience: Boolean = true,
-    val skills: Boolean = true,
     val reviews: Boolean = true,
 )
 
@@ -153,8 +147,6 @@ data class UserProfile(
     val city: String = "",
     val commune: String = "",
     val about: String = "",
-    val skills: List<Skill> = emptyList(),
-    val bannerIndex: Int = 0,
     val photoUri: String? = null,
     val privacy: PrivacySettings = PrivacySettings(),
 )

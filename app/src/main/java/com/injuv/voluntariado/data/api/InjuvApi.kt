@@ -149,7 +149,10 @@ interface InjuvApi {
     suspend fun biblioteca(@Query("tematica_id") tematicaId: Int? = null): List<Documento>
 
     @GET("academia/documentos")
-    suspend fun academia(@Query("categoria") categoria: String? = null, @Query("oportunidad_id") oportunidadId: Int? = null): List<Documento>
+    suspend fun academia(
+        @Query("categoria") categoria: String? = null,
+        @Query("oportunidad_id") oportunidadId: Int? = null,
+    ): List<Documento>
 
     // --- Notificaciones (las mismas que la campana de la web; leerlas aquí las marca allá) ---
     @GET("notificaciones")
