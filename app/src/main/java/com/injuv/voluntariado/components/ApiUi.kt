@@ -60,6 +60,17 @@ import com.injuv.voluntariado.ui.theme.AppColors
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.Bricolage
 import com.injuv.voluntariado.ui.theme.InstrumentSans
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.UrlAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 
 /** Estado de una carga desde la API. */
 sealed interface Carga<out T> {
@@ -242,4 +253,54 @@ fun OportunidadImagen(oportunidad: Oportunidad, modifier: Modifier = Modifier, m
             )
         }
     }
+}
+
+private val REGEX_URL = Regex("""(https?://|www\.)[^\s<>()"']+""")
+
+/**
+ * Texto con enlaces clickeables: detecta URLs (`https://…`, `www.…`), las subraya
+ * en azul y al tocarlas abre el navegador (o la app que corresponda, ej. WhatsApp).
+ * Úsese donde el contenido lo escribe un usuario (foro, descripciones, anuncios).
+ */
+@OptIn(ExperimentalTextApi::class)
+@Composable
+fun TextoConLinks(
+    texto: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalAppColors.current.textSecondary,
+    fontSize: TextUnit = 15.sp,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) {
+    val T = LocalAppColors.current
+    val colorLink = if (T.isDark) T.blue else T.action
+    val uriHandler = LocalUriHandler.current
+    val anotado = remember(texto, colorLink) {
+        buildAnnotatedString {
+            var fin = 0
+            for (m in REGEX_URL.findAll(texto)) {
+                var url = m.value
+                // Quita puntuación final pegada al link (",", ".", ")", etc.).
+                while (url.isNotEmpty() && url.last() in ".,;:!?)»\"'") url = url.dropLast(1)
+                if (url.isEmpty()) continue
+                val inicioLink = m.range.first
+                append(texto.substring(fin, inicioLink + url.length))
+                val destino = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
+                addUrlAnnotation(UrlAnnotation(destino), inicioLink, inicioLink + url.length)
+                addStyle(
+                    SpanStyle(color = colorLink, textDecoration = TextDecoration.Underline),
+                    inicioLink, inicioLink + url.length,
+                )
+                fin = inicioLink + url.length
+            }
+            append(texto.substring(fin))
+        }
+    }
+    ClickableText(
+        text = anotado,
+        modifier = modifier,
+        style = TextStyle(fontFamily = InstrumentSans, fontSize = fontSize, lineHeight = lineHeight, color = color),
+        onClick = { offset ->
+            anotado.getUrlAnnotations(offset, offset).firstOrNull()?.let { uriHandler.openUri(it.item.url) }
+        },
+    )
 }

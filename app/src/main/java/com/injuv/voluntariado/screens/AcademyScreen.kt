@@ -57,11 +57,11 @@ fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit) {
         if (carga.datos == null) {
             item { EstadoCarga(carga) {} }
         } else if (filtered.isEmpty()) {
-            item { Vacio("Aún no hay material en la Academia", "Las organizaciones lo publican y INJUV lo aprueba.") }
+            item { Vacio("Aún no hay material en la Academia", "El material de formación aparece cuando participas en un voluntariado que lo tenga asignado.") }
         }
         items(filtered, key = { it.id }) { doc ->
             DocumentCard(
-                doc.copy(descripcion = listOfNotNull(doc.organizacion_nombre, doc.descripcion.ifBlank { null }).joinToString(" · ")),
+                doc.copy(descripcion = listOfNotNull(doc.organizacion_nombre, doc.oportunidad_titulo, doc.descripcion.ifBlank { null }).joinToString(" · ")),
                 onDescargar = { descargarArchivo(context, ApiClient.descargaDocumento(doc), doc.nombre_archivo) },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
             )

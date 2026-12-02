@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -213,36 +212,6 @@ fun ProfileScreen(
             item {
                 ProfileInfoCard("Acerca de mí") {
                     Text(profile.about, fontFamily = InstrumentSans, fontSize = 13.sp, color = T.textSecondary)
-                }
-            }
-        }
-
-        if (profile.privacy.skills && profile.skills.any { it.name.isNotBlank() }) {
-            item {
-                ProfileInfoCard("Habilidades") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        profile.skills.filter { it.name.isNotBlank() }.forEach { skill ->
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(skill.name, fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textSecondary)
-                                    Text("${skill.level}%", fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(
-                                    progress = { skill.level / 100f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(50)),
-                                    color = T.blue,
-                                    trackColor = T.progressTrack,
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }

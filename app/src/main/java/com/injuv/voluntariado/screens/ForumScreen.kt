@@ -67,6 +67,7 @@ import com.injuv.voluntariado.components.ErrorCarga
 import com.injuv.voluntariado.components.Vacio
 import com.injuv.voluntariado.data.ForumMessage
 import com.injuv.voluntariado.components.SubHeader
+import com.injuv.voluntariado.components.TextoConLinks
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
@@ -282,9 +283,8 @@ fun ForumScreen(
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
-                                Text(
+                                TextoConLinks(
                                     message.text,
-                                    fontFamily = InstrumentSans,
                                     fontSize = 15.sp,
                                     lineHeight = 22.sp,
                                     color = T.textSecondary,

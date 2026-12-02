@@ -55,7 +55,7 @@ suspend fun guardarAsistenciaDia(oportunidadId: Int, fecha: String, roster: List
 
 /**
  * Guarda en el backend los datos de la cuenta (nombre, correo, teléfono, ubicación y foto).
- * "Sobre mí", habilidades y privacidad no existen en la plataforma y siguen solo en el teléfono.
+ * La privacidad es solo local del teléfono.
  */
 suspend fun guardarPerfil(context: Context, usuario: Usuario, antes: UserProfile, despues: UserProfile): Usuario {
     val (nombre, apellido) = separarNombre(despues.name.trim(), usuario)
@@ -72,7 +72,6 @@ suspend fun guardarPerfil(context: Context, usuario: Usuario, antes: UserProfile
                 sexo = usuario.sexo.ifBlank { null },
                 fecha_nacimiento = usuario.fecha_nacimiento,
                 acerca_de = despues.about.trim().ifBlank { null },
-                habilidades = despues.skills.map { HabilidadItem(it.name.trim().take(60), it.level.coerceIn(0, 100)) },
             ),
         )
     }

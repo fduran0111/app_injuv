@@ -16,13 +16,6 @@ data class OrganizacionRef(
     val rol: String? = null,
 )
 
-/** Habilidad del perfil del voluntario (nombre + nivel 0-100) — viaja entre app y web. */
-@Serializable
-data class HabilidadItem(
-    val nombre: String = "",
-    val nivel: Int = 0,
-)
-
 @Serializable
 data class Usuario(
     val id: Int,
@@ -40,7 +33,6 @@ data class Usuario(
     val rol: String = "user",
     val horas_voluntariado: Double = 0.0,
     val acerca_de: String = "",
-    val habilidades: List<HabilidadItem> = emptyList(),
     val tiene_foto: Boolean = false,
     val foto_version: String? = null,
     val created_at: String? = null,
@@ -232,6 +224,8 @@ data class Documento(
     /** Solo Academia */
     val categoria: String? = null,
     val organizacion_nombre: String? = null,
+    val oportunidad_id: Int? = null,
+    val oportunidad_titulo: String? = null,
 )
 
 /** GET /portada — fotos que el equipo INJUV administra para la portada web. */
@@ -270,7 +264,6 @@ data class PerfilUsuarioBody(
     val sexo: String?,
     val fecha_nacimiento: String?,
     val acerca_de: String? = null,
-    val habilidades: List<HabilidadItem>? = null,
 )
 
 /**
