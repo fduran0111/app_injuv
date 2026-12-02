@@ -88,6 +88,8 @@ fun <T> rememberCarga(vararg key: Any?, cargar: suspend () -> T): CargaState<T> 
         if (state.datos == null) state.estado = Carga.Cargando
         state.estado = try {
             Carga.Lista(cargar())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: ApiException) {
             Carga.Error(e.message ?: "Error")
         } catch (e: Exception) {
