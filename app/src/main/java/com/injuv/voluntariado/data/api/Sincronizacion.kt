@@ -2,14 +2,22 @@ package com.injuv.voluntariado.data.api
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.injuv.voluntariado.data.OrgProfile
 import com.injuv.voluntariado.data.ForumMessage
 import com.injuv.voluntariado.data.UserProfile
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.TimeZone
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /*
@@ -27,17 +35,12 @@ suspend fun guardarAsistencia(postulantes: List<PostulacionOrg>, presentes: Set<
     }
 }
 
-/** Presentes según el backend; si aún no se pasa lista, todos parten marcados (como antes en la app). */
-fun presentesIniciales(postulantes: List<PostulacionOrg>): Set<Int> =
-    if (postulantes.all { it.asistencia_actividad == "No aplica" }) postulantes.map { it.id }.toSet()
-    else postulantes.filter { it.asistencia_actividad == "SI" }.map { it.id }.toSet()
-
 /**
  * Presentes guardados en el historial de una fecha; `null` si ese día nunca se pasó lista.
  * Solo devuelve ids que siguen en la lista actual.
  */
-suspend fun asistenciaDelDia(oportunidadId: Int, fecha: String, roster: List<PostulacionOrg>): Set<Int>? {
-    val registros = ApiClient.call { asistencias(oportunidadId, fecha) }
+suspend fun asistenciaDelDia(roster: List<PostulacionOrg>, cargar: suspend () -> List<AsistenciaRegistro>): Set<Int>? {
+    val registros = cargar()
     if (registros.isEmpty()) return null
     val validos = roster.map { it.id }.toSet()
     return registros.filter { it.presente && it.postulacion_id in validos }.map { it.postulacion_id }.toSet()
@@ -78,7 +81,12 @@ suspend fun guardarPerfil(context: Context, usuario: Usuario, antes: UserProfile
     if (despues.photoUri != antes.photoUri) {
         val uri = despues.photoUri
         actualizado = if (uri != null) {
-            ApiClient.call { subirFoto(fotoComoParte(context, Uri.parse(uri))) }
+            conArchivoParaSubir(context, Uri.parse(uri), 5) { archivo ->
+                val mime = context.contentResolver.getType(Uri.parse(uri)) ?: "image/jpeg"
+                val extension = mime.substringAfter("/", "jpg").replace("jpeg", "jpg")
+                val parte = MultipartBody.Part.createFormData("imagen", "foto.$extension", archivo.asRequestBody(mime.toMediaTypeOrNull()))
+                ApiClient.call { subirFoto(parte) }
+            }
         } else if (usuario.tiene_foto) {
             ApiClient.call { eliminarFoto() }
         } else {
@@ -105,28 +113,49 @@ private fun separarNombre(completo: String, usuario: Usuario): Pair<String, Stri
  * Sube un certificado personal (`antecedentes` / `inhabilidades`) como PDF. La plataforma
  * exige `fecha_emision` (yyyy-MM-dd) de los últimos 6 meses y reemplaza el del mismo tipo.
  */
-suspend fun subirCertPersonal(context: Context, tipo: String, fechaEmision: String, uri: Uri): Usuario {
-    val resolver = context.contentResolver
-    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-        ?: throw ApiException("No se pudo leer el archivo seleccionado.")
-    val nombre = resolver.query(uri, null, null, null, null)?.use { cursor ->
-        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-        if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
-    }?.takeIf { it.isNotBlank() } ?: "certificado.pdf"
-    val texto = "text/plain".toMediaTypeOrNull()
-    val parte = MultipartBody.Part.createFormData("archivo", nombre, bytes.toRequestBody("application/pdf".toMediaTypeOrNull()))
-    return ApiClient.call {
-        subirCertificadoPersonal(tipo.toRequestBody(texto), fechaEmision.toRequestBody(texto), parte)
+suspend fun subirCertPersonal(context: Context, tipo: String, fechaEmision: String, uri: Uri): Usuario =
+    conArchivoParaSubir(context, uri, 10) { archivo ->
+        val resolver = context.contentResolver
+        val nombre = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+        }?.takeIf { it.isNotBlank() } ?: "certificado.pdf"
+        val texto = "text/plain".toMediaTypeOrNull()
+        val parte = MultipartBody.Part.createFormData("archivo", nombre, archivo.asRequestBody("application/pdf".toMediaTypeOrNull()))
+        ApiClient.call {
+            subirCertificadoPersonal(tipo.toRequestBody(texto), fechaEmision.toRequestBody(texto), parte)
+        }
     }
-}
 
-private fun fotoComoParte(context: Context, uri: Uri): MultipartBody.Part {
-    val resolver = context.contentResolver
-    val mime = resolver.getType(uri) ?: "image/jpeg"
-    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-        ?: throw ApiException("No se pudo leer la foto seleccionada.")
-    val extension = mime.substringAfter("/", "jpg").replace("jpeg", "jpg")
-    return MultipartBody.Part.createFormData("imagen", "foto.$extension", bytes.toRequestBody(mime.toMediaTypeOrNull()))
+// Valida antes de iniciar la petición, incluso si el proveedor no informa el tamaño.
+private suspend fun <T> conArchivoParaSubir(context: Context, uri: Uri, maxMb: Int, subir: suspend (File) -> T): T =
+    withContext(Dispatchers.IO) {
+        val archivo = File.createTempFile("upload-", ".tmp", context.cacheDir)
+        try {
+            val entrada = context.contentResolver.openInputStream(uri)
+                ?: throw ApiException("No se pudo leer el archivo seleccionado.")
+            entrada.use { input ->
+                archivo.outputStream().use { output ->
+                    copiarConLimite(input, output, maxMb)
+                }
+            }
+            subir(archivo)
+        } finally {
+            archivo.delete()
+        }
+    }
+
+internal suspend fun copiarConLimite(input: InputStream, output: OutputStream, maxMb: Int) {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var total = 0L
+    while (true) {
+        kotlin.coroutines.coroutineContext.ensureActive()
+        val n = input.read(buffer)
+        if (n < 0) return
+        total += n
+        if (total > maxMb * 1024L * 1024) throw ApiException("El archivo supera el máximo de $maxMb MB.")
+        output.write(buffer, 0, n)
+    }
 }
 
 fun OrganizacionDetalle.aOrgProfile(): OrgProfile = OrgProfile(

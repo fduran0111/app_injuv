@@ -283,7 +283,7 @@ private fun PhotoSection(photoUri: String?, onPick: () -> Unit, onRemove: () -> 
                         color = T.blue,
                     )
                     Text(
-                        "PNG, JPG hasta 10MB",
+                        "PNG, JPG hasta 5 MB",
                         fontFamily = InstrumentSans,
                         fontSize = 12.sp,
                         color = T.textMuted,
