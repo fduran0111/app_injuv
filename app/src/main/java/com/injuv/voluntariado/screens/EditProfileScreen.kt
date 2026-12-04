@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,15 +28,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MailOutline
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,8 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -67,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -82,21 +73,16 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.injuv.voluntariado.data.ChileLocations
 import com.injuv.voluntariado.data.PrivacySettings
-import com.injuv.voluntariado.data.Skill
 import com.injuv.voluntariado.data.UserProfile
 import com.injuv.voluntariado.components.SubHeader
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
-import com.injuv.voluntariado.ui.theme.bannerPresets
-import kotlin.math.roundToInt
 
 private enum class EditSection(val label: String, val icon: ImageVector) {
     Photo("Foto", Icons.Outlined.PhotoCamera),
-    Banner("Banner", Icons.Outlined.Palette),
     Contact("Contacto", Icons.Outlined.MailOutline),
     About("Acerca de mí", Icons.Outlined.Description),
-    Skills("Habilidades", Icons.Outlined.EmojiEvents),
     Privacy("Privacidad", Icons.Outlined.Lock),
 }
 
@@ -193,10 +179,6 @@ fun EditProfileScreen(
                     },
                     onRemove = { draft = draft.copy(photoUri = null) },
                 )
-                EditSection.Banner -> BannerSection(
-                    selected = draft.bannerIndex,
-                    onSelect = { draft = draft.copy(bannerIndex = it) },
-                )
                 EditSection.Contact -> ContactSection(
                     draft = draft,
                     onChange = { draft = it },
@@ -204,10 +186,6 @@ fun EditProfileScreen(
                 EditSection.About -> AboutSection(
                     about = draft.about,
                     onChange = { draft = draft.copy(about = it) },
-                )
-                EditSection.Skills -> SkillsSection(
-                    skills = draft.skills,
-                    onChange = { draft = draft.copy(skills = it) },
                 )
                 EditSection.Privacy -> PrivacySection(
                     privacy = draft.privacy,
@@ -305,7 +283,7 @@ private fun PhotoSection(photoUri: String?, onPick: () -> Unit, onRemove: () -> 
                         color = T.blue,
                     )
                     Text(
-                        "PNG, JPG hasta 10MB",
+                        "PNG, JPG hasta 5 MB",
                         fontFamily = InstrumentSans,
                         fontSize = 12.sp,
                         color = T.textMuted,
@@ -341,54 +319,6 @@ private fun PhotoSection(photoUri: String?, onPick: () -> Unit, onRemove: () -> 
     }
 }
 
-// ---------------------------------------------------------------------------
-// Color del banner
-// ---------------------------------------------------------------------------
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BannerSection(selected: Int, onSelect: (Int) -> Unit) {
-    val T = LocalAppColors.current
-    val options = listOf(T.bgHeaderGradient) + bannerPresets
-    SectionBody(
-        title = "Color del banner",
-        description = "Elige el color del encabezado de tu perfil.",
-    ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            options.forEachIndexed { index, gradient ->
-                val isActive = index == selected
-                Box(
-                    modifier = Modifier
-                        .width(104.dp)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(gradient))
-                        .then(
-                            if (isActive) Modifier.border(2.dp, T.coral, RoundedCornerShape(12.dp))
-                            else Modifier.border(1.dp, T.border2, RoundedCornerShape(12.dp))
-                        )
-                        .clickable { onSelect(index) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isActive) {
-                        Icon(Icons.Filled.Check, contentDescription = "Seleccionado", tint = Color.White)
-                    } else if (index == 0) {
-                        Text(
-                            "Auto",
-                            fontFamily = InstrumentSans,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Información de contacto
@@ -540,95 +470,6 @@ private fun AboutSection(about: String, onChange: (String) -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Habilidades
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun SkillsSection(skills: List<Skill>, onChange: (List<Skill>) -> Unit) {
-    val T = LocalAppColors.current
-    SectionBody(
-        title = "Habilidades",
-        description = "Gestiona tus habilidades y su nivel de dominio.",
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(
-                onClick = { onChange(skills + Skill("", 50)) },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = T.blue, contentColor = Color.White),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Agregar habilidad", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-            }
-        }
-        skills.forEachIndexed { index, skill ->
-            SkillCard(
-                skill = skill,
-                onNameChange = { name -> onChange(skills.toMutableList().apply { set(index, skill.copy(name = name)) }) },
-                onLevelChange = { level -> onChange(skills.toMutableList().apply { set(index, skill.copy(level = level)) }) },
-                onDelete = { onChange(skills.toMutableList().apply { removeAt(index) }) },
-            )
-        }
-        if (skills.isEmpty()) {
-            Text(
-                "Aún no has agregado habilidades.",
-                fontFamily = InstrumentSans,
-                fontSize = 13.sp,
-                color = T.textMuted,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SkillCard(
-    skill: Skill,
-    onNameChange: (String) -> Unit,
-    onLevelChange: (Int) -> Unit,
-    onDelete: () -> Unit,
-) {
-    val T = LocalAppColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(T.card)
-            .border(1.dp, T.border1, RoundedCornerShape(16.dp))
-            .border(1.dp, T.border1, RoundedCornerShape(16.dp))
-            .padding(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = skill.name,
-                onValueChange = onNameChange,
-                placeholder = { Text("Nombre de la habilidad") },
-                singleLine = true,
-                colors = fieldColors(),
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onDelete) {
-                Text("Eliminar", fontFamily = InstrumentSans, fontSize = 12.sp, color = T.coral)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Nivel", fontFamily = InstrumentSans, fontSize = 13.sp, color = T.textMuted)
-            Text("${skill.level}%", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = T.blue)
-        }
-        Slider(
-            value = skill.level.toFloat(),
-            onValueChange = { onLevelChange(it.roundToInt().coerceIn(0, 100)) },
-            valueRange = 0f..100f,
-            colors = SliderDefaults.colors(
-                thumbColor = T.blue,
-                activeTrackColor = T.blue,
-                inactiveTrackColor = T.progressTrack,
-            ),
-        )
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Privacidad
@@ -686,12 +527,6 @@ private fun PrivacySection(privacy: PrivacySettings, onChange: (PrivacySettings)
                 subtitle = "Mostrar u ocultar tu historial de voluntariados",
                 checked = privacy.volunteerExperience,
                 onCheckedChange = { onChange(privacy.copy(volunteerExperience = it)) },
-            )
-            PrivacyToggle(
-                title = "Habilidades",
-                subtitle = "Mostrar u ocultar tus habilidades",
-                checked = privacy.skills,
-                onCheckedChange = { onChange(privacy.copy(skills = it)) },
             )
             PrivacyToggle(
                 title = "Reseñas y Referencias",

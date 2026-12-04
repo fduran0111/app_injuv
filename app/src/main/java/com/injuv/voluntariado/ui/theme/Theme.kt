@@ -139,16 +139,6 @@ fun lightAppColors() = AppColors(
     card = Color(0xFFFFFDF8),
 )
 
-// Gradientes predefinidos para el banner del perfil (índice 0 = gradiente del tema).
-val bannerPresets: List<List<Color>> = listOf(
-    listOf(Color(0xFFFF4D6D), Color(0xFFE03555)),
-    listOf(Color(0xFF059669), Color(0xFF34D399)),
-    listOf(Color(0xFF7C3AED), Color(0xFFA78BFA)),
-    listOf(Color(0xFFD97706), Color(0xFFFBBF24)),
-    listOf(Color(0xFF0F172A), Color(0xFF334155)),
-    listOf(Color(0xFFBE185D), Color(0xFFF472B6)),
-)
-
 val LocalAppColors = compositionLocalOf { darkAppColors() }
 
 val LocalOnThemeChange = staticCompositionLocalOf<(Boolean) -> Unit> { {} }

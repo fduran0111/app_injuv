@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.injuv.voluntariado.components.SubHeader
@@ -58,7 +57,6 @@ import java.util.Calendar
 import java.util.Locale
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
-import kotlinx.coroutines.launch
 
 /** Un voluntario de la lista: [id] es el de su postulación. */
 data class RosterEntry(val id: Int, val name: String)
@@ -68,8 +66,9 @@ fun AttendanceScreen(
     programTitle: String,
     roster: List<RosterEntry>,
     initialDateKey: String,
-    loadPresent: suspend (String) -> Set<Int>,
-    initialPresent: Set<Int>,
+    dateKey: String,
+    selectDate: (String) -> Unit,
+    initialPresent: Set<Int>?,
     onSave: (String, Set<Int>) -> Unit,
     onBack: () -> Unit,
     readOnly: Boolean = false,
@@ -77,11 +76,9 @@ fun AttendanceScreen(
 ) {
     val T = LocalAppColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var dateKey by remember { mutableStateOf(initialDateKey) }
     var showDatePicker by remember { mutableStateOf(false) }
     var pendingDateKey by remember { mutableStateOf<String?>(null) }
-    var present by remember(initialPresent) { mutableStateOf(initialPresent) }
+    var present by remember(dateKey, initialPresent) { mutableStateOf(initialPresent.orEmpty()) }
 
     fun marcar(id: Int, presente: Boolean) {
         present = if (presente) present + id else present - id
@@ -91,11 +88,6 @@ fun AttendanceScreen(
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(key) ?: return key
         return SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL")).format(date)
             .replaceFirstChar { it.uppercase() }
-    }
-
-    fun selectDate(key: String) {
-        dateKey = key
-        scope.launch { present = loadPresent(key) }
     }
 
     Column(
@@ -115,7 +107,7 @@ fun AttendanceScreen(
                         .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(50))
                         .border(1.5.dp, T.border2, RoundedCornerShape(50))
-                        .clickable { showDatePicker = true }
+                        .clickable(enabled = !saving) { showDatePicker = true }
                         .padding(horizontal = 12.dp),
                 ) {
                     Icon(
@@ -135,6 +127,9 @@ fun AttendanceScreen(
             },
         )
 
+        if (initialPresent == null) {
+            Text("Sin lista guardada para esta fecha.", modifier = Modifier.padding(horizontal = 20.dp), color = T.textMuted)
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -172,7 +167,7 @@ fun AttendanceScreen(
                         .background(T.card)
                         .border(1.dp, T.border1, RoundedCornerShape(14.dp))
                         .then(
-                            if (readOnly) {
+                            if (readOnly || saving) {
                                 Modifier
                             } else {
                                 Modifier.clickable { marcar(entry.id, !isPresent) }
@@ -213,6 +208,7 @@ fun AttendanceScreen(
                         Spacer(Modifier.size(8.dp))
                         Checkbox(
                             checked = isPresent,
+                            enabled = !saving,
                             onCheckedChange = { checked -> marcar(entry.id, checked) },
                             colors = CheckboxDefaults.colors(checkedColor = T.green),
                         )
@@ -234,7 +230,7 @@ fun AttendanceScreen(
             } else {
                 Button(
                     onClick = { onSave(dateKey, present) },
-                    enabled = !saving,
+                    enabled = !saving && roster.isNotEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),

@@ -12,9 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.injuv.voluntariado.components.AppScreenHeader
+import com.injuv.voluntariado.components.SubHeader
 import com.injuv.voluntariado.components.EstadoCarga
 import com.injuv.voluntariado.components.FilterChipsRow
 import com.injuv.voluntariado.components.Vacio
+import com.injuv.voluntariado.components.DocumentCard
 import com.injuv.voluntariado.components.descargarArchivo
 import com.injuv.voluntariado.components.rememberCarga
 import com.injuv.voluntariado.data.api.ApiClient
@@ -26,10 +28,10 @@ import com.injuv.voluntariado.data.api.ApiClient
  * definir con el equipo).
  */
 @Composable
-fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit) {
+fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit, oportunidadId: Int? = null, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf("Todos") }
-    val carga = rememberCarga { ApiClient.call { academia() } }
+    val carga = rememberCarga(oportunidadId) { ApiClient.call { academia(oportunidadId = oportunidadId) } }
     val docs = carga.datos.orEmpty()
     val categorias = listOf("Todos") + docs.mapNotNull { it.categoria?.ifBlank { null } }.distinct().sorted().map(::capitalizar)
     val filtered = if (selected == "Todos") docs else docs.filter { capitalizar(it.categoria.orEmpty()) == selected }
@@ -44,7 +46,10 @@ fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit) {
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item {
-            AppScreenHeader(
+            if (onBack != null) {
+                SubHeader(titulo = "Material del voluntariado", onBack = onBack)
+                if (filtros != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { filtros() }
+            } else AppScreenHeader(
                 title = "Academia INJUV",
                 resaltado = "Academia",
                 subtitle = "Guías, plantillas y videos para potenciar tu voluntariado",
@@ -57,11 +62,11 @@ fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit) {
         if (carga.datos == null) {
             item { EstadoCarga(carga) {} }
         } else if (filtered.isEmpty()) {
-            item { Vacio("Aún no hay material en la Academia", "Las organizaciones lo publican y INJUV lo aprueba.") }
+            item { Vacio("Aún no hay material en la Academia", "El material de formación aparece cuando participas en un voluntariado que lo tenga asignado.") }
         }
         items(filtered, key = { it.id }) { doc ->
             DocumentCard(
-                doc.copy(descripcion = listOfNotNull(doc.organizacion_nombre, doc.descripcion.ifBlank { null }).joinToString(" · ")),
+                doc.copy(descripcion = listOfNotNull(doc.organizacion_nombre, doc.oportunidad_titulo, doc.descripcion.ifBlank { null }).joinToString(" · ")),
                 onDescargar = { descargarArchivo(context, ApiClient.descargaDocumento(doc), doc.nombre_archivo) },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
             )
@@ -69,4 +74,4 @@ fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit) {
     }
 }
 
-private fun capitalizar(s: String) = s.replaceFirstChar { it.uppercase() }
+private fun capitalizar(s: String) = s.replace('_', ' ').replaceFirstChar { it.uppercase() }

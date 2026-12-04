@@ -51,6 +51,8 @@ import com.injuv.voluntariado.components.DatoIcono
 import com.injuv.voluntariado.components.BotonPrimario
 import com.injuv.voluntariado.components.BotonCirculo
 import com.injuv.voluntariado.components.Avatar
+import com.injuv.voluntariado.components.DocumentCard
+import com.injuv.voluntariado.components.descargarArchivo
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.heightIn
@@ -78,6 +80,7 @@ import com.injuv.voluntariado.data.api.SessionManager
 import com.injuv.voluntariado.data.api.formatearFecha
 import com.injuv.voluntariado.data.api.formatearPeriodo
 import com.injuv.voluntariado.components.SubHeader
+import com.injuv.voluntariado.components.TextoConLinks
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
@@ -261,7 +264,7 @@ private fun DetalleOportunidad(
                 Spacer(Modifier.height(24.dp))
                 TituloSeccion("De qué se trata")
                 Spacer(Modifier.height(10.dp))
-                Text(opportunity.descripcion, fontFamily = InstrumentSans, fontSize = 15.sp, lineHeight = 24.sp, color = T.textSecondary)
+                TextoConLinks(opportunity.descripcion, fontSize = 15.sp, lineHeight = 24.sp, color = T.textSecondary)
 
                 val responsable = listOf(opportunity.responsable_nombre, opportunity.responsable_apellido).filter { it.isNotBlank() }.joinToString(" ")
                 if (responsable.isNotBlank() || opportunity.responsable_email.isNotBlank()) {
@@ -296,6 +299,8 @@ private fun DetalleOportunidad(
                         }
                     }
                 }
+
+                MaterialAcademia(opportunity.id)
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -538,5 +543,39 @@ private fun DetailStat(icon: androidx.compose.ui.graphics.vector.ImageVector, va
         Spacer(Modifier.height(6.dp))
         Text(value, fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = T.textPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Text(label, fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
+    }
+}
+
+/**
+ * Material de formación que la organización asignó a este voluntariado (GET
+ * /academia/documentos?oportunidad_id=…). Solo lo ven los postulantes seleccionados;
+ * para el resto la lista viene vacía y la sección no se dibuja.
+ */
+@Composable
+private fun MaterialAcademia(oportunidadId: Int) {
+    val context = LocalContext.current
+    val carga = rememberCarga(oportunidadId) { ApiClient.call { academia(oportunidadId = oportunidadId) } }
+    // Igual que la web: la sección existe siempre para usuarios con sesión; sin sesión
+    // (error 401) o mientras carga no se dibuja nada.
+    val docs = carga.datos ?: return
+    val T = LocalAppColors.current
+    Spacer(Modifier.height(24.dp))
+    TituloSeccion("Material de formación", colorTrazo = T.coral)
+    Spacer(Modifier.height(10.dp))
+    if (docs.isEmpty()) {
+        Text(
+            "La organización aún no ha publicado material para esta actividad.",
+            fontFamily = InstrumentSans,
+            fontSize = 13.sp,
+            color = T.textMuted,
+        )
+        return
+    }
+    docs.forEach { doc ->
+        DocumentCard(
+            doc.copy(descripcion = listOfNotNull(doc.organizacion_nombre, doc.descripcion.ifBlank { null }).joinToString(" · ")),
+            onDescargar = { descargarArchivo(context, ApiClient.descargaDocumento(doc), doc.nombre_archivo) },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        )
     }
 }

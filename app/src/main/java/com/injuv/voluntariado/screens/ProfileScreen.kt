@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -97,8 +97,6 @@ import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
 import kotlinx.coroutines.launch
 
-private enum class ProfileTab { EnCurso, Postuladas, Terminadas }
-
 private val ESTADOS_EN_PROCESO = setOf("Pendiente de revisión", "Pre-seleccionado", "Etapa de entrevista", "En lista de espera")
 
 /** Seleccionado en un voluntariado que aún no termina. */
@@ -113,38 +111,26 @@ fun ProfileScreen(
     onShowAlert: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleMenu: () -> Unit,
-    onOpenOportunidad: (Int) -> Unit,
+    onVoluntariados: () -> Unit,
     onEditProfile: () -> Unit = {},
+    onLogout: () -> Unit = {},
     profile: UserProfile = UserProfile(),
-    onOpenForum: (Int) -> Unit = {},
 ) {
     val T = LocalAppColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val usuario by SessionManager.user.collectAsState()
-    var activeTab by remember { mutableStateOf(ProfileTab.EnCurso) }
     val carga = rememberCarga { ApiClient.call { misPostulaciones() } }
     val todas = carga.datos.orEmpty()
     val enCurso = todas.filter { it.enCurso() }
     val postuladas = todas.filter { it.enProceso() }
     val terminadas = todas.filter { !it.enCurso() && !it.enProceso() && !it.retirada() }
-    var retirando by remember { mutableStateOf<PostulacionUsuario?>(null) }
     // Voluntariados terminados donde la ONG ya evaluó y falta la reseña del voluntario.
     val pendientesCalificar = todas.filter { it.pendienteCalificarOrg() }
     var eligiendoCalificar by remember { mutableStateOf(false) }
     var calificando by remember { mutableStateOf<PostulacionUsuario?>(null) }
+    var cerrandoSesion by remember { mutableStateOf(false) }
 
-    fun accion(mensajeOk: String, llamada: suspend () -> Unit) {
-        scope.launch {
-            try {
-                llamada()
-                Toast.makeText(context, mensajeOk, Toast.LENGTH_SHORT).show()
-                carga.recargar()
-            } catch (e: ApiException) {
-                Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
     val displayName = usuario?.nombreCompleto?.ifBlank { null } ?: profile.name.ifBlank { "Voluntario" }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -217,116 +203,10 @@ fun ProfileScreen(
             }
         }
 
-        if (profile.privacy.skills && profile.skills.any { it.name.isNotBlank() }) {
-            item {
-                ProfileInfoCard("Habilidades") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        profile.skills.filter { it.name.isNotBlank() }.forEach { skill ->
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(skill.name, fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textSecondary)
-                                    Text("${skill.level}%", fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(
-                                    progress = { skill.level / 100f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(50)),
-                                    color = T.blue,
-                                    trackColor = T.progressTrack,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         item {
-            TituloSeccion("Mis voluntariados", modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(T.surface1)
-                    .border(1.5.dp, T.border1, RoundedCornerShape(12.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ProfileTabChip("En curso", enCurso.size, isSelected = activeTab == ProfileTab.EnCurso, onClick = { activeTab = ProfileTab.EnCurso }, modifier = Modifier.weight(1f))
-                ProfileTabChip("Postuladas", postuladas.size, isSelected = activeTab == ProfileTab.Postuladas, onClick = { activeTab = ProfileTab.Postuladas }, modifier = Modifier.weight(1f))
-                ProfileTabChip("Terminadas", terminadas.size, isSelected = activeTab == ProfileTab.Terminadas, onClick = { activeTab = ProfileTab.Terminadas }, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        if (!profile.privacy.volunteerExperience) {
-            item {
-                Text(
-                    "Tu historial de voluntariados está oculto.",
-                    fontFamily = InstrumentSans,
-                    fontSize = 13.sp,
-                    color = T.textMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                )
-            }
-        } else if (carga.datos == null) {
-            item { EstadoCarga(carga) {} }
-        } else {
-            val lista = when (activeTab) {
-                ProfileTab.EnCurso -> enCurso
-                ProfileTab.Postuladas -> postuladas
-                ProfileTab.Terminadas -> terminadas
-            }
-            if (lista.isEmpty()) {
-                item {
-                    Vacio(
-                        when (activeTab) {
-                            ProfileTab.EnCurso -> "No tienes voluntariados en curso"
-                            ProfileTab.Postuladas -> "No tienes postulaciones en revisión"
-                            ProfileTab.Terminadas -> "Aún no terminas ningún voluntariado"
-                        },
-                        if (activeTab == ProfileTab.Terminadas) null else "Explora las oportunidades en la pestaña Postular.",
-                    )
-                }
-            }
-            items(lista, key = { it.id }) { p ->
-                val mod = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                when (activeTab) {
-                    ProfileTab.EnCurso -> ActiveProgramCard(
-                        p,
-                        onAbrir = { onOpenOportunidad(p.oportunidad_id) },
-                        onForo = { onOpenForum(p.oportunidad_id) },
-                        onConfirmar = { confirmado ->
-                            accion(if (confirmado) "Participación confirmada" else "Avisamos a la organización que no participarás") {
-                                ApiClient.call { confirmar(p.id, ConfirmacionBody(if (confirmado) "Confirmado" else "No confirmado")) }
-                            }
-                        },
-                        modifier = mod,
-                    )
-                    ProfileTab.Postuladas -> AppliedProgramCard(
-                        p,
-                        onAbrir = { onOpenOportunidad(p.oportunidad_id) },
-                        onRetirar = { retirando = p },
-                        modifier = mod,
-                    )
-                    ProfileTab.Terminadas -> HistoryProgramCard(
-                        p,
-                        onDescargar = {
-                            descargarArchivo(context, ApiClient.certificadoPostulacion(p.id), "certificado_${p.oportunidad_titulo.take(40)}.pdf")
-                        },
-                        modifier = mod,
-                    )
-                }
+            TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text("Ver mis voluntariados")
+                Icon(Icons.Filled.ChevronRight, contentDescription = null)
             }
         }
 
@@ -414,8 +294,27 @@ fun ProfileScreen(
         }
 
         item {
+            TextButton(onClick = { cerrandoSesion = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text("Cerrar sesión", color = T.coral, fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = T.coral, modifier = Modifier.size(16.dp))
+            }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (cerrandoSesion) {
+        AlertDialog(
+            onDismissRequest = { cerrandoSesion = false },
+            title = { Text("¿Cerrar sesión?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
+            text = { Text("Tendrás que ingresar de nuevo para continuar.", fontFamily = InstrumentSans) },
+            confirmButton = {
+                TextButton(onClick = { cerrandoSesion = false; onLogout() }) {
+                    Text("Cerrar sesión", color = T.coral)
+                }
+            },
+            dismissButton = { TextButton(onClick = { cerrandoSesion = false }) { Text("Cancelar") } },
+        )
     }
 
     // Selector de voluntariado cuando hay más de uno pendiente de calificar.
@@ -466,20 +365,7 @@ fun ProfileScreen(
         )
     }
 
-    retirando?.let { p ->
-        AlertDialog(
-            onDismissRequest = { retirando = null },
-            title = { Text("¿Retirar tu postulación?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
-            text = { Text("Dejarás de participar en el proceso de \"${p.oportunidad_titulo}\". Esta acción no se puede deshacer.", fontFamily = InstrumentSans) },
-            confirmButton = {
-                TextButton(onClick = {
-                    retirando = null
-                    accion("Postulación retirada") { ApiClient.call { declinar(p.id) } }
-                }) { Text("Retirar", color = T.coral) }
-            },
-            dismissButton = { TextButton(onClick = { retirando = null }) { Text("Cancelar") } },
-        )
-    }
+
 }
 
 @Composable
@@ -525,160 +411,6 @@ private fun ContactRow(icon: ImageVector, value: String) {
         }
         Spacer(Modifier.width(12.dp))
         Text(value, fontFamily = InstrumentSans, fontSize = 14.sp, color = T.textSecondary)
-    }
-}
-
-/** Pestaña segmentada de la web (Tabs): se entinta al activarse y muestra el conteo. */
-@Composable
-private fun ProfileTabChip(label: String, count: Int, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val T = LocalAppColors.current
-    Row(
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) T.ink else Color.Transparent)
-            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            fontFamily = InstrumentSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            color = if (isSelected) T.onInk else T.textMuted,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            "$count",
-            fontFamily = InstrumentSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
-            color = if (isSelected) T.onInk else T.textMuted,
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background((if (isSelected) T.onInk else T.textMuted).copy(alpha = 0.16f))
-                .padding(horizontal = 5.dp),
-        )
-    }
-}
-
-/** Seleccionado y en curso: confirmar o avisar que no participará. */
-@Composable
-private fun ActiveProgramCard(
-    p: PostulacionUsuario,
-    onAbrir: () -> Unit,
-    onForo: () -> Unit,
-    onConfirmar: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val T = LocalAppColors.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(T.card)
-            .border(1.dp, T.border1, RoundedCornerShape(16.dp))
-            .clickable(onClick = onAbrir)
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(p.oportunidad_titulo, fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = T.textPrimary)
-                Text(p.organizacion_nombre, fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
-            }
-            EstadoPostulacionChip(p.estado)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "${formatearHoras(p.horas_voluntariado)} horas registradas · Participación: ${p.estado_confirmacion.lowercase()}",
-            fontFamily = InstrumentSans,
-            fontSize = 11.sp,
-            color = T.textMuted,
-        )
-        TextButton(onClick = onForo, contentPadding = PaddingValues(0.dp)) {
-            Text("Ver foro de anuncios →", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (T.isDark) T.blue else T.action)
-        }
-        if (p.estado_confirmacion == "Pendiente") {
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BotonPrimario("Confirmar participación", onClick = { onConfirmar(true) }, alto = 44.dp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onConfirmar(false) }) {
-                    Text("No puedo", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = T.textMuted)
-                }
-            }
-        }
-    }
-}
-
-/** En revisión: estado actual y opción de retirarse. */
-@Composable
-private fun AppliedProgramCard(
-    p: PostulacionUsuario,
-    onAbrir: () -> Unit,
-    onRetirar: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val T = LocalAppColors.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(T.card)
-            .border(1.dp, T.border1, RoundedCornerShape(16.dp))
-            .clickable(onClick = onAbrir)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = T.yellow, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(p.oportunidad_titulo, fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = T.textPrimary)
-            Text(p.organizacion_nombre, fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
-            Text("Postulaste el ${formatearFecha(p.created_at)}", fontFamily = InstrumentSans, fontSize = 11.sp, color = T.textSubtle)
-            TextButton(onClick = onRetirar, contentPadding = PaddingValues(0.dp)) {
-                Text("Retirar postulación", fontFamily = InstrumentSans, fontSize = 11.sp, color = T.coral)
-            }
-        }
-        EstadoPostulacionChip(p.estado)
-    }
-}
-
-/** Terminadas, no seleccionadas o retiradas; descarga del certificado si la organización lo emitió. */
-@Composable
-private fun HistoryProgramCard(p: PostulacionUsuario, onDescargar: () -> Unit, modifier: Modifier = Modifier) {
-    val T = LocalAppColors.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(T.card)
-            .border(1.dp, T.border1, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(p.oportunidad_titulo, fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = T.textPrimary)
-            Text(
-                listOf(p.organizacion_nombre, anioDe(p.created_at)).filter { it.isNotBlank() }.joinToString(" · "),
-                fontFamily = InstrumentSans,
-                fontSize = 12.sp,
-                color = T.textMuted,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EstadoPostulacionChip(if (p.estado == "Seleccionado" && p.voluntariado_terminado) "Finalizado" else p.estado)
-                Spacer(Modifier.width(8.dp))
-                if (p.horas_voluntariado > 0) Text("${formatearHoras(p.horas_voluntariado)}h", fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
-            }
-        }
-        if (p.tiene_certificado) {
-            IconButton(onClick = onDescargar) {
-                Icon(Icons.Filled.Download, contentDescription = "Descargar certificado", tint = T.green)
-            }
-        }
     }
 }
 

@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.LocalLibrary
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
@@ -60,15 +59,6 @@ fun ResourcesMenuCard(
             color = T.textMuted,
         )
         Spacer(Modifier.height(14.dp))
-        ResourceMenuItem(
-            label = "Documentos",
-            subtitle = "Reglamentos y formularios",
-            icon = Icons.Filled.Description,
-            accent = T.ambar,
-            selected = selectedRoute == "documents",
-            onClick = { onSelect("documents") },
-        )
-        Spacer(Modifier.height(8.dp))
         ResourceMenuItem(
             label = "Academia",
             subtitle = "Guías, plantillas y videos",

@@ -58,29 +58,26 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.injuv.voluntariado.components.BottomNavItem
+import com.injuv.voluntariado.components.LocalAbrirPerfil
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextAlign
+import com.injuv.voluntariado.screens.MisVoluntariadosScreen
 import com.injuv.voluntariado.components.ResourcesMenuCard
 import com.injuv.voluntariado.components.StatusAlertSheet
 import com.injuv.voluntariado.components.bottomNavIcon
-import com.injuv.voluntariado.components.EstadoCarga
 import com.injuv.voluntariado.components.rememberCarga
-import com.injuv.voluntariado.data.AttendancePreferences
 import com.injuv.voluntariado.data.NotificationPreferences
 import com.injuv.voluntariado.data.OrgProfile
 import com.injuv.voluntariado.data.api.ForoCanal
 import com.injuv.voluntariado.data.api.FijarBody
 import com.injuv.voluntariado.data.api.ForoMensaje
 import com.injuv.voluntariado.data.api.ForoMensajeBody
-import com.injuv.voluntariado.data.api.Integrante
-import com.injuv.voluntariado.data.api.OrganizacionDetalle
+import com.injuv.voluntariado.data.OrganizacionState
 import com.injuv.voluntariado.data.api.aForumMessage
 import com.injuv.voluntariado.data.api.aOrgProfile
 import com.injuv.voluntariado.data.api.conCambios
-import com.injuv.voluntariado.data.api.asistenciaDelDia
-import com.injuv.voluntariado.data.api.guardarAsistenciaDia
 import com.injuv.voluntariado.data.api.guardarPerfil
-import com.injuv.voluntariado.data.api.presentesIniciales
 import com.injuv.voluntariado.data.api.ApiClient
-import com.injuv.voluntariado.data.api.Encargado
 import com.injuv.voluntariado.data.api.EncargadosBody
 import com.injuv.voluntariado.data.api.Oportunidad
 import com.injuv.voluntariado.data.api.PostulacionUsuario
@@ -90,19 +87,16 @@ import com.injuv.voluntariado.data.ForumChannel
 import com.injuv.voluntariado.data.Opportunity
 import com.injuv.voluntariado.data.ProfilePreferences
 import com.injuv.voluntariado.data.SessionPreferences
-import com.injuv.voluntariado.data.Skill
 import com.injuv.voluntariado.data.UserProfile
 import com.injuv.voluntariado.data.api.Usuario
 import com.injuv.voluntariado.screens.AcademyScreen
 import com.injuv.voluntariado.screens.ApplicationDetailScreen
 import com.injuv.voluntariado.screens.ApplicationsScreen
 import com.injuv.voluntariado.screens.AssignTutorScreen
-import com.injuv.voluntariado.screens.AttendanceScreen
-import com.injuv.voluntariado.screens.RosterEntry
+import com.injuv.voluntariado.screens.AttendanceRoute
 import com.injuv.voluntariado.screens.AuthScreen
 import com.injuv.voluntariado.data.api.Notificacion
 import com.injuv.voluntariado.screens.CertificadosScreen
-import com.injuv.voluntariado.screens.DocumentsScreen
 import com.injuv.voluntariado.screens.EditOrgScreen
 import com.injuv.voluntariado.screens.EditProfileScreen
 import com.injuv.voluntariado.screens.ForumScreen
@@ -122,9 +116,6 @@ import com.injuv.voluntariado.screens.TutorListScreen
 import com.injuv.voluntariado.screens.computeAgeYears
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -133,7 +124,7 @@ private val screensWithBottomNav = setOf(
     "applications",
     "news",
     "profile",
-    "documents",
+    "mis_voluntariados",
     "academy",
     "library",
     "tutor_list",
@@ -165,13 +156,7 @@ fun InjuvApp(
     //  - super tutor: administrador de la organización, gestiona todo;
     //  - tutor: integrante asignado como encargado de uno o más voluntariados;
     //  - voluntario: cualquier otra cuenta.
-    var tutorias by remember { mutableStateOf<List<Oportunidad>>(emptyList()) }
     var tutorProgramId by remember { mutableStateOf(session.tutorProgramId()) }
-    var orgOportunidades by remember { mutableStateOf<List<Oportunidad>>(emptyList()) }
-    var orgEncargados by remember { mutableStateOf<Map<Int, List<Encargado>>>(emptyMap()) }
-    var orgDetalle by remember { mutableStateOf<OrganizacionDetalle?>(null) }
-    var integrantes by remember { mutableStateOf<List<Integrante>>(emptyList()) }
-    var orgError by remember { mutableStateOf<String?>(null) }
     var orgVersion by remember { mutableStateOf(0) }
     var attendanceVersion by remember { mutableStateOf(0) }
     var foros by remember { mutableStateOf<List<ForoCanal>>(emptyList()) }
@@ -198,36 +183,21 @@ fun InjuvApp(
     }
     LaunchedEffect(usuario?.id) { SessionManager.refrescar() }
     val orgRef = usuario?.organizacion
+    val org = remember(usuario?.id, orgRef) { OrganizacionState() }
+    val orgOportunidades = org.oportunidades
+    var tutoriasCargadas by remember(usuario?.id) { mutableStateOf<List<Oportunidad>?>(null) }
+    val tutorias = tutoriasCargadas.orEmpty()
     val esSuperTutor = orgRef?.rol == "admin"
     val isOrgMode = orgRef != null
     // El super tutor puede pasar lista en todos los voluntariados de su organización.
     val tutorPrograms = if (esSuperTutor) orgOportunidades else tutorias
     val isTutorMode = tutorPrograms.isNotEmpty()
-    val puedePasarLista = { id: Int -> esSuperTutor || tutorias.any { it.id == id } }
-    val orgProfile = orgDetalle?.aOrgProfile() ?: OrgProfile(name = orgRef?.nombre.orEmpty())
-    LaunchedEffect(usuario?.id, orgVersion) {
-        runCatching { ApiClient.call { tutorias() } }.onSuccess { tutorias = it }
-    }
-    LaunchedEffect(usuario?.id, orgRef?.id, orgVersion) {
-        if (orgRef == null) {
-            orgDetalle = null
-            orgOportunidades = emptyList()
-            orgEncargados = emptyMap()
-            integrantes = emptyList()
-            return@LaunchedEffect
-        }
-        runCatching { ApiClient.call { miOrganizacion() } }.onSuccess { orgDetalle = it }
-        runCatching { ApiClient.call { integrantes() } }.onSuccess { integrantes = it }
-        try {
-            val lista = ApiClient.call { oportunidadesMias() }
-            orgOportunidades = lista
-            orgEncargados = lista.associate { op ->
-                op.id to runCatching { ApiClient.call { encargados(op.id) } }.getOrDefault(emptyList())
-            }
-            orgError = null
-        } catch (e: Exception) {
-            orgError = e.message ?: "No se pudieron cargar los voluntariados de tu organización"
-        }
+    // Solo se gestionan los programas que la cuenta realmente tutorea: un acceso heredado
+    // (p. ej. una postulación de antes de ser cuenta organización) queda en solo lectura.
+    val puedePasarLista = { id: Int -> tutorPrograms.any { it.id == id } }
+    val orgProfile = org.detalle?.aOrgProfile() ?: OrgProfile(name = orgRef?.nombre.orEmpty())
+    LaunchedEffect(org, orgVersion) {
+        if (orgRef != null) org.cargar()
     }
 
     // Notificaciones del servidor (las mismas de la campana web): leerlas aquí las marca allá.
@@ -293,6 +263,7 @@ fun InjuvApp(
         }
         val opId = n.oportunidadId
         when (n.tipo) {
+            "estado_postulacion", "postulacion_enviada" -> navController.goTo("mis_voluntariados")
             "anuncio_foro" -> if (opId != null) navController.navigate("forum/$opId")
             "nueva_postulacion" -> navController.goTo("org")
             "encargado_asignado" -> navController.goTo("tutor_list")
@@ -303,9 +274,9 @@ fun InjuvApp(
 
     // Al entrar a estas pantallas se refrescan las tutorías: si la ONG te acaba de designar,
     // la pestaña Tutoría aparece sin tener que cerrar sesión.
-    LaunchedEffect(currentBaseRoute) {
-        if (currentBaseRoute in setOf("home", "tutor_home", "forums")) {
-            runCatching { ApiClient.call { tutorias() } }.onSuccess { tutorias = it }
+    LaunchedEffect(usuario?.id, currentBaseRoute, orgVersion) {
+        if (tutoriasCargadas == null || currentBaseRoute in setOf("home", "tutor_home", "forums", "tutor_list", "org")) {
+            runCatching { ApiClient.call { tutorias() } }.onSuccess { tutoriasCargadas = it }
         }
     }
 
@@ -343,6 +314,11 @@ fun InjuvApp(
                 modifier = Modifier.fillMaxSize(),
                 color = T.bgBase,
             ) {
+                val abrirPerfil: (() -> Unit)? = if (currentBaseRoute == "profile") null else ({
+                    menuOpen = false
+                    navController.navigate("profile") { launchSingleTop = true }
+                })
+                CompositionLocalProvider(LocalAbrirPerfil provides abrirPerfil) {
                 NavHost(navController = navController, startDestination = "home") {
                     composable("home") {
                         HomeScreen(
@@ -406,6 +382,15 @@ fun InjuvApp(
                             onOpenOportunidad = { opId -> navController.navigate("application_detail/$opId") },
                         )
                     }
+                    composable("mis_voluntariados") {
+                        MisVoluntariadosScreen(
+                            onShowAlert = onShowAlert, onToggleMenu = onToggleMenu,
+                            onExplorar = { navController.goTo("applications") },
+                            onDetalle = { navController.navigate("application_detail/$it") },
+                            onForo = { navController.navigate("forum/$it") },
+                            onMaterial = { navController.navigate("academy/$it") },
+                        )
+                    }
                     composable("profile") {
                         ProfileScreen(
                             onShowAlert = onShowAlert,
@@ -414,16 +399,13 @@ fun InjuvApp(
                                 navController.navigate("settings")
                             },
                             onToggleMenu = onToggleMenu,
-                            onOpenOportunidad = { id -> navController.navigate("application_detail/$id") },
+                            onVoluntariados = { navController.goTo("mis_voluntariados") },
                             onEditProfile = {
                                 menuOpen = false
                                 navController.navigate("edit_profile")
                             },
+                            onLogout = { logout() },
                             profile = userProfile,
-                            onOpenForum = { id ->
-                                menuOpen = false
-                                navController.navigate("forum/$id")
-                            },
                         )
                     }
                     composable("settings") {
@@ -433,7 +415,6 @@ fun InjuvApp(
                             onDarkThemeChange = onDarkThemeChange,
                             onBack = { navController.popBackStack() },
                             onNavigate = { route -> navController.navigate(route) },
-                            onLogout = { logout() },
                             certificadosCount = postulaciones.count { it.tiene_certificado } + (usuario?.certificados_personales?.size ?: 0),
                             notificacionesSubtitle = if (!notifPrefs.activas) "Desactivadas"
                                 else "Activadas · ${notifPrefs.tiposActivos()} ${if (notifPrefs.tiposActivos() == 1) "tipo" else "tipos"}",
@@ -481,13 +462,13 @@ fun InjuvApp(
                             org = orgProfile,
                             onEdit = { navController.navigate("edit_org") },
                             canManage = esSuperTutor,
-                            memberCount = integrantes.size,
+                            memberCount = org.integrantes.size,
                             tutorDe = tutorias.map { it.id }.toSet(),
                             onShowAlert = onShowAlert,
                             onToggleMenu = onToggleMenu,
                             oportunidades = orgOportunidades,
-                            encargados = orgEncargados,
-                            loadError = orgError,
+                            encargados = org.encargados,
+                            loadError = org.error,
                             onAssignTutor = { id ->
                                 menuOpen = false
                                 navController.navigate("assign_tutor/$id")
@@ -518,7 +499,7 @@ fun InjuvApp(
                     ) { entry ->
                         val programId = entry.arguments?.getInt("programId") ?: 0
                         val program = orgOportunidades.find { it.id == programId }
-                        val integrantesIds = integrantes.map { it.id }.toSet()
+                        val integrantesIds = org.integrantes.map { it.id }.toSet()
                         AssignTutorScreen(
                             programTitle = program?.titulo ?: "Voluntariado",
                             loadAssigned = { ApiClient.call { encargados(programId) } },
@@ -526,7 +507,7 @@ fun InjuvApp(
                             isMember = { cuenta -> cuenta.id in integrantesIds },
                             onSave = { ids ->
                                 val guardados = ApiClient.call { guardarEncargados(programId, EncargadosBody(ids)) }
-                                orgEncargados = orgEncargados + (programId to guardados)
+                                org.actualizarEncargados(programId, guardados)
                                 orgVersion++
                                 navController.popBackStack()
                             },
@@ -539,11 +520,11 @@ fun InjuvApp(
                             onSave = { updated ->
                                 scope.launch {
                                     runCatching {
-                                        val actual = orgDetalle ?: ApiClient.call { miOrganizacion() }
+                                        val actual = org.detalle ?: ApiClient.call { miOrganizacion() }
                                         ApiClient.call { actualizarOrganizacion(actual.conCambios(updated)) }
                                     }
                                         .onSuccess {
-                                            orgDetalle = it
+                                            org.detalle = it
                                             SessionManager.refrescar()
                                             navController.popBackStack()
                                         }
@@ -683,15 +664,16 @@ fun InjuvApp(
                             onBack = { navController.popBackStack() },
                         )
                     }
-                    composable("documents") {
-                        DocumentsScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)
-                    }
                     composable("academy") {
                         AcademyScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)
+                    }
+                    composable("academy/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { entry ->
+                        AcademyScreen(onShowAlert, onToggleMenu, entry.arguments!!.getInt("id"), onBack = { navController.popBackStack() })
                     }
                     composable("library") {
                         LibraryScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)
                     }
+                }
                 }
             }
 
@@ -793,7 +775,7 @@ private fun BottomBar(
                     val tint = if (isActive) T.coral else T.navInactive
                     Column(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(if (item == BottomNavItem.Voluntariados) 1.5f else 1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(18.dp))
                             .selectable(selected = isActive, role = Role.Tab, onClick = { onNavigate(item.route) }),
@@ -816,7 +798,9 @@ private fun BottomBar(
                             fontSize = 11.sp,
                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                             color = tint,
-                            maxLines = 1,
+                            maxLines = if (item == BottomNavItem.Voluntariados) 2 else 1,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 12.sp,
                         )
                     }
                 }
@@ -833,7 +817,6 @@ private fun UserProfile.completarCon(u: Usuario): UserProfile = copy(
     city = city.ifBlank { u.ciudad },
     commune = commune.ifBlank { u.comuna },
     about = about.ifBlank { u.acerca_de },
-    skills = skills.ifEmpty { u.habilidades.map { Skill(it.nombre, it.nivel) } },
 )
 
 /** Adapta un voluntariado de la API al modelo que usa el panel de tutor. */
@@ -860,67 +843,6 @@ private fun tituloForo(
     ?: tutorPrograms.find { it.id == programId }?.titulo
     ?: foros.find { it.oportunidad_id == programId }?.titulo
     ?: "Voluntariado"
-
-/** Pasar lista (tutor / super tutor) o verla, con los voluntarios seleccionados del voluntariado. */
-@Composable
-private fun AttendanceRoute(
-    programTitle: String,
-    programId: Int,
-    onBack: () -> Unit,
-    readOnly: Boolean = false,
-    excludeUserIds: Set<Int> = emptySet(),
-    onSaved: () -> Unit = {},
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val asistenciaPrefs = remember { AttendancePreferences(context) }
-    var saving by remember { mutableStateOf(false) }
-    val hoy = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val carga = rememberCarga(programId, excludeUserIds) {
-        val lista = ApiClient.call { postulantes(programId) }.filter { it.participa && it.usuario_id !in excludeUserIds }
-        // La lista de hoy: la del historial del backend; si no hay registro, la última del flag;
-        // y si nunca se pasó lista, todos presentes.
-        val presentesHoy = runCatching { asistenciaDelDia(programId, hoy, lista) }.getOrNull()
-            ?: asistenciaPrefs.presentIds(programId, hoy).takeIf { it.isNotEmpty() }
-            ?: presentesIniciales(lista)
-        lista to presentesHoy
-    }
-    EstadoCarga(carga, modifier = Modifier.fillMaxSize()) { (lista, presentesHoy) ->
-        val todos = lista.map { it.id }.toSet()
-        // La lista del día elegido: la del historial del backend; si ese día no tiene registro,
-        // la caché local; y si tampoco, todos presentes (o la última lista si es hoy).
-        suspend fun listaDe(dateKey: String): Set<Int> =
-            runCatching { asistenciaDelDia(programId, dateKey, lista) }.getOrNull()
-                ?: asistenciaPrefs.presentIds(programId, dateKey).takeIf { it.isNotEmpty() }
-                ?: if (dateKey == hoy) presentesHoy else todos
-        AttendanceScreen(
-            programTitle = programTitle,
-            roster = lista.map { RosterEntry(it.id, it.usuario_nombre.ifBlank { it.usuario_email }) },
-            initialDateKey = hoy,
-            loadPresent = { listaDe(it) },
-            initialPresent = presentesHoy,
-            saving = saving,
-            readOnly = readOnly,
-            onSave = { dateKey, presentes ->
-                scope.launch {
-                    saving = true
-                    asistenciaPrefs.savePresent(programId, dateKey, presentes)
-                    runCatching { guardarAsistenciaDia(programId, dateKey, lista, presentes) }
-                        .onSuccess {
-                            onSaved()
-                            onBack()
-                        }
-                        .onFailure {
-                            Toast.makeText(context, it.message ?: "No se pudo guardar la lista.", Toast.LENGTH_LONG).show()
-                            carga.recargar()
-                        }
-                    saving = false
-                }
-            },
-            onBack = onBack,
-        )
-    }
-}
 
 /**
  * Foro de un voluntariado guardado en la plataforma: "anuncios" (publica el tutor) o "chat"

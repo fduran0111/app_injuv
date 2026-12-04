@@ -791,8 +791,8 @@ fun CabeceraPerfil(
             Spacer(Modifier.weight(1f))
             LogoInjuv(Modifier.height(26.dp))
             Spacer(Modifier.weight(1f))
+            AccionesCuenta(onAlertas)
             accionesExtra()
-            BotonCirculo(Icons.Outlined.Notifications, "Alertas", onAlertas)
         }
         Tarjeta(
             modifier = Modifier

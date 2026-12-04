@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Business
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +62,16 @@ fun MenuIconButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
 @Composable
 fun NotificationIconButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
     BotonCirculo(Icons.Outlined.Notifications, "Alertas", onClick, modifier)
+
+internal val LocalAbrirPerfil = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+@Composable
+internal fun AccionesCuenta(onAlertas: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        NotificationIconButton(onAlertas)
+        LocalAbrirPerfil.current?.let { BotonCirculo(Icons.Outlined.Person, "Mi perfil", it) }
+    }
+}
 
 /**
  * Encabezado de las pantallas principales: menú, logotipo INJUV y alertas arriba; debajo el
@@ -90,7 +103,7 @@ fun AppScreenHeader(
         ) {
             if (onMenuClick != null) MenuIconButton(onClick = onMenuClick) else Spacer(Modifier.size(48.dp))
             LogoInjuv(Modifier.height(26.dp))
-            if (onNotificationClick != null) NotificationIconButton(onClick = onNotificationClick) else Spacer(Modifier.size(48.dp))
+            if (onNotificationClick != null) AccionesCuenta(onNotificationClick) else Spacer(Modifier.size(48.dp))
         }
         Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
             TituloMarcador(title, resaltado = resaltado, fontSize = 31.sp)
@@ -127,7 +140,7 @@ enum class BottomNavItem(val route: String, val label: String) {
     Tutor("tutor_list", "Tutoría"),
     Forums("forums", "Foros"),
     Org("org", "ONG"),
-    Profile("profile", "Perfil"),
+    Voluntariados("mis_voluntariados", "Mis voluntariados"),
 }
 
 @Composable
@@ -139,7 +152,7 @@ fun bottomNavIcon(item: BottomNavItem, active: Boolean, tint: Color = Color.Unsp
         BottomNavItem.Tutor -> if (active) Icons.Filled.Groups else Icons.Outlined.Groups
         BottomNavItem.Forums -> if (active) Icons.Filled.Forum else Icons.Outlined.Forum
         BottomNavItem.Org -> if (active) Icons.Filled.Business else Icons.Outlined.Business
-        BottomNavItem.Profile -> if (active) Icons.Filled.Person else Icons.Outlined.Person
+        BottomNavItem.Voluntariados -> if (active) Icons.Filled.VolunteerActivism else Icons.Outlined.VolunteerActivism
     }
     Icon(imageVector = icon, contentDescription = item.label, tint = tint)
 }
