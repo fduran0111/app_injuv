@@ -183,7 +183,7 @@ private fun DetalleOportunidad(
         return
     }
 
-    val esVoluntario = usuario?.rol == "user"
+    val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -330,6 +330,7 @@ private fun DetalleOportunidad(
                         EstadoPostulacionChip(miPostulacion!!.estado)
                     }
                     opportunity.cerrada -> AvisoSinPostular("Esta convocatoria está cerrada y ya no recibe postulaciones.")
+                    usuario?.organizacion != null -> AvisoSinPostular("Las cuentas de organización no pueden postular a voluntariados.")
                     !esVoluntario -> AvisoSinPostular("Solo las cuentas de voluntario pueden postular.")
                     else -> BotonPrimario(
                         "Postular ahora",

@@ -452,7 +452,7 @@ fun InjuvApp(
                             postulaciones = postulaciones,
                             onBack = { navController.popBackStack() },
                             onOpen = { abrirNotificacion(it) },
-                            pendientesCalificar = if (notifPrefs.permiteCalificar()) postulaciones.filter { it.pendienteCalificarOrg() } else emptyList(),
+                            pendientesCalificar = if (notifPrefs.permiteCalificar() && orgRef == null) postulaciones.filter { it.pendienteCalificarOrg() } else emptyList(),
                             onCalificar = { navController.goTo("profile") },
                             mostrarEstado = notifPrefs.permiteResumen(),
                             desactivadas = !notifPrefs.activas,

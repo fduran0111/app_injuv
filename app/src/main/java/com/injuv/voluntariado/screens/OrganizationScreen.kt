@@ -118,7 +118,7 @@ fun OrganizationScreen(
 
         item {
             Text(
-                if (canManage) "Oportunidades publicadas" else "Tus voluntariados como tutor",
+                if (canManage) "Oportunidades publicadas" else "Voluntariados de la organización",
                 fontFamily = InstrumentSans,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
@@ -141,6 +141,8 @@ fun OrganizationScreen(
 
         items(oportunidades, key = { it.id }) { opportunity ->
             val assigned = encargados[opportunity.id].orEmpty()
+            // Con el Lote 3 /mias trae puede_gestionar; si viene null (backend antiguo) se mantiene la lógica previa.
+            val gestiona = opportunity.puede_gestionar ?: (canManage || opportunity.id in tutorDe)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,8 +176,16 @@ fun OrganizationScreen(
                         fontSize = 11.sp,
                         color = if (assigned.isEmpty()) T.textSubtle else T.green,
                     )
+                    if (!gestiona) {
+                        Text(
+                            "Solo el tutor del voluntariado o un administrador de la organización puede hacer esto",
+                            fontFamily = InstrumentSans,
+                            fontSize = 11.sp,
+                            color = T.textSubtle,
+                        )
+                    }
                 }
-                if (canManage || opportunity.id in tutorDe) {
+                if (gestiona) {
                     IconButton(onClick = { onViewAttendance(opportunity.id) }) {
                         Icon(Icons.Filled.FactCheck, contentDescription = "Asistencia", tint = T.coral, modifier = Modifier.size(20.dp))
                     }

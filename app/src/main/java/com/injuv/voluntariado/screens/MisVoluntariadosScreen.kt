@@ -48,6 +48,9 @@ fun MisVoluntariadosScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val carga = rememberCarga { ApiClient.call { misPostulaciones() } }
+    val usuario by SessionManager.user.collectAsState()
+    // Las cuentas de organización conservan su historial en solo lectura: no pueden actuar sobre él.
+    val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
     var retirando by remember { mutableStateOf<PostulacionUsuario?>(null) }
     var declinando by remember { mutableStateOf<PostulacionUsuario?>(null) }
     fun accion(mensajeOk: String, llamada: suspend () -> Unit) {
@@ -93,9 +96,9 @@ fun MisVoluntariadosScreen(
                                     } else {
                                         declinando = p
                                     }
-                                }, modifier = mod,
+                                }, modifier = mod, puedeActuar = esVoluntario,
                             )
-                            grupo == Grupo.Proceso && !p.voluntariado_terminado -> AppliedProgramCard(p, { onDetalle(p.oportunidad_id) }, { retirando = p }, mod)
+                            grupo == Grupo.Proceso && !p.voluntariado_terminado -> AppliedProgramCard(p, { onDetalle(p.oportunidad_id) }, { retirando = p }, mod, puedeActuar = esVoluntario)
                             else -> HistoryProgramCard(p, onDescargar = {
                                 descargarArchivo(context, ApiClient.certificadoPostulacion(p.id), "certificado_${p.oportunidad_titulo.take(40)}.pdf")
                             }, modifier = mod)
@@ -144,6 +147,7 @@ private fun ActiveProgramCard(
     onMaterial: () -> Unit,
     onConfirmar: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    puedeActuar: Boolean = true,
 ) {
     val T = LocalAppColors.current
     Column(
@@ -173,7 +177,7 @@ private fun ActiveProgramCard(
             Text("Ver foro de anuncios →", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (T.isDark) T.blue else T.action)
         }
         TextButton(onClick = onMaterial) { Text("Material del voluntariado") }
-        if (p.estado_confirmacion == "Pendiente") {
+        if (p.estado_confirmacion == "Pendiente" && puedeActuar) {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 BotonPrimario("Confirmar participación", onClick = { onConfirmar(true) }, alto = 44.dp, modifier = Modifier.weight(1f))
@@ -192,6 +196,7 @@ private fun AppliedProgramCard(
     onAbrir: () -> Unit,
     onRetirar: () -> Unit,
     modifier: Modifier = Modifier,
+    puedeActuar: Boolean = true,
 ) {
     val T = LocalAppColors.current
     Row(
@@ -210,8 +215,10 @@ private fun AppliedProgramCard(
             Text(p.oportunidad_titulo, fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = T.textPrimary)
             Text(p.organizacion_nombre, fontFamily = InstrumentSans, fontSize = 12.sp, color = T.textMuted)
             Text("Postulaste el ${formatearFecha(p.created_at)}", fontFamily = InstrumentSans, fontSize = 11.sp, color = T.textSubtle)
-            TextButton(onClick = onRetirar, contentPadding = PaddingValues(0.dp)) {
-                Text("Retirar postulación", fontFamily = InstrumentSans, fontSize = 11.sp, color = T.coral)
+            if (puedeActuar) {
+                TextButton(onClick = onRetirar, contentPadding = PaddingValues(0.dp)) {
+                    Text("Retirar postulación", fontFamily = InstrumentSans, fontSize = 11.sp, color = T.coral)
+                }
             }
         }
         EstadoPostulacionChip(p.estado)

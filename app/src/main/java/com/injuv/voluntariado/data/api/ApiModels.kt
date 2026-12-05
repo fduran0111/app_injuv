@@ -108,6 +108,8 @@ data class Oportunidad(
     val encargados_ids: List<Int> = emptyList(),
     /** Solo viene en GET /oportunidades/{id} cuando hay sesión. */
     val mi_postulacion: MiPostulacion? = null,
+    /** Solo viene en GET /oportunidades/mias: si la cuenta puede gestionar ese voluntariado. */
+    val puede_gestionar: Boolean? = null,
 ) {
     val ubicacion: String get() = listOf(comuna, region).filter { it.isNotBlank() }.joinToString(", ").ifBlank { "Chile" }
     val cerrada: Boolean get() = estado == "cerrada"
