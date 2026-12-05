@@ -136,11 +136,11 @@ fun FilterChipsRow(
 enum class BottomNavItem(val route: String, val label: String) {
     Home("home", "Inicio"),
     Applications("applications", "Postular"),
-    News("news", "Noticias"),
+    Voluntariados("mis_voluntariados", "Voluntariados"),
     Tutor("tutor_list", "Tutoría"),
     Forums("forums", "Foros"),
     Org("org", "ONG"),
-    Voluntariados("mis_voluntariados", "Mis voluntariados"),
+    News("news", "Noticias"),
 }
 
 @Composable

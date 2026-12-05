@@ -117,6 +117,7 @@ data class ForumChannel(
     val title: String,
     val org: String,
     val lastMessage: String?,
+    val unread: Int = 0,
 )
 
 data class ForumMessage(

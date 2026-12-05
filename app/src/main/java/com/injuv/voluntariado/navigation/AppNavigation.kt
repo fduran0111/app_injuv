@@ -58,7 +58,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.injuv.voluntariado.components.BottomNavItem
+import com.injuv.voluntariado.components.Cargando
 import com.injuv.voluntariado.components.LocalAbrirPerfil
+import com.injuv.voluntariado.components.descargarArchivo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.style.TextAlign
 import com.injuv.voluntariado.screens.MisVoluntariadosScreen
@@ -78,6 +80,7 @@ import com.injuv.voluntariado.data.api.aOrgProfile
 import com.injuv.voluntariado.data.api.conCambios
 import com.injuv.voluntariado.data.api.guardarPerfil
 import com.injuv.voluntariado.data.api.ApiClient
+import com.injuv.voluntariado.data.api.ConfirmacionBody
 import com.injuv.voluntariado.data.api.EncargadosBody
 import com.injuv.voluntariado.data.api.Oportunidad
 import com.injuv.voluntariado.data.api.PostulacionUsuario
@@ -113,6 +116,7 @@ import com.injuv.voluntariado.screens.ProfileScreen
 import com.injuv.voluntariado.screens.SettingsScreen
 import com.injuv.voluntariado.screens.TutorDashboardScreen
 import com.injuv.voluntariado.screens.TutorListScreen
+import com.injuv.voluntariado.screens.VoluntariadoPanelScreen
 import com.injuv.voluntariado.screens.computeAgeYears
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
@@ -386,10 +390,52 @@ fun InjuvApp(
                         MisVoluntariadosScreen(
                             onShowAlert = onShowAlert, onToggleMenu = onToggleMenu,
                             onExplorar = { navController.goTo("applications") },
-                            onDetalle = { navController.navigate("application_detail/$it") },
-                            onForo = { navController.navigate("forum/$it") },
-                            onMaterial = { navController.navigate("academy/$it") },
+                            onAbrir = { p -> navController.navigate("voluntariado_panel/${p.id}") },
+                            noLeidos = { opId -> foros.find { it.oportunidad_id == opId }?.no_leidos ?: 0 },
                         )
+                    }
+                    composable(
+                        "voluntariado_panel/{postulacionId}",
+                        arguments = listOf(navArgument("postulacionId") { type = NavType.IntType }),
+                    ) { entry ->
+                        val postulacionId = entry.arguments?.getInt("postulacionId") ?: 0
+                        val p = postulaciones.find { it.id == postulacionId }
+                        if (p == null) {
+                            Cargando(modifier = Modifier.fillMaxSize())
+                        } else {
+                            VoluntariadoPanelScreen(
+                                p = p,
+                                noLeidos = foros.find { it.oportunidad_id == p.oportunidad_id }?.no_leidos ?: 0,
+                                onForo = { navController.navigate("forum/${p.oportunidad_id}") },
+                                onMaterial = { navController.navigate("academy/${p.oportunidad_id}") },
+                                onDetalle = { navController.navigate("application_detail/${p.oportunidad_id}") },
+                                onConfirmar = { confirma ->
+                                    scope.launch {
+                                        runCatching { ApiClient.call { confirmar(p.id, ConfirmacionBody(if (confirma) "Confirmado" else "No confirmado")) } }
+                                            .onSuccess {
+                                                Toast.makeText(context, if (confirma) "Participación confirmada" else "Participación declinada", Toast.LENGTH_SHORT).show()
+                                                runCatching { ApiClient.call { misPostulaciones() } }.onSuccess { postulaciones = it }
+                                            }
+                                            .onFailure(::avisar)
+                                    }
+                                },
+                                onRetirar = {
+                                    scope.launch {
+                                        runCatching { ApiClient.call { declinar(p.id) } }
+                                            .onSuccess {
+                                                Toast.makeText(context, "Postulación retirada", Toast.LENGTH_SHORT).show()
+                                                runCatching { ApiClient.call { misPostulaciones() } }.onSuccess { postulaciones = it }
+                                                navController.popBackStack()
+                                            }
+                                            .onFailure(::avisar)
+                                    }
+                                },
+                                onDescargarCertificado = {
+                                    descargarArchivo(context, ApiClient.certificadoPostulacion(p.id), "certificado_${p.oportunidad_titulo.take(40)}.pdf")
+                                },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                     composable("profile") {
                         ProfileScreen(
@@ -404,7 +450,6 @@ fun InjuvApp(
                                 menuOpen = false
                                 navController.navigate("edit_profile")
                             },
-                            onLogout = { logout() },
                             profile = userProfile,
                         )
                     }
@@ -418,6 +463,7 @@ fun InjuvApp(
                             certificadosCount = postulaciones.count { it.tiene_certificado } + (usuario?.certificados_personales?.size ?: 0),
                             notificacionesSubtitle = if (!notifPrefs.activas) "Desactivadas"
                                 else "Activadas · ${notifPrefs.tiposActivos()} ${if (notifPrefs.tiposActivos() == 1) "tipo" else "tipos"}",
+                            onLogout = { logout() },
                         )
                     }
                     composable("notification_settings") {
@@ -629,6 +675,7 @@ fun InjuvApp(
                                     title = f.titulo,
                                     org = f.organizacion_nombre,
                                     lastMessage = f.ultimo_mensaje,
+                                    unread = f.no_leidos,
                                 )
                             },
                             emptyText = if (isTutorMode && foros.none { it.es_tutor }) {
@@ -753,7 +800,7 @@ private fun BottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 4.dp),
+            .padding(start = 6.dp, end = 6.dp, bottom = 10.dp, top = 4.dp),
     ) {
         Row(
             modifier = Modifier
@@ -763,7 +810,7 @@ private fun BottomBar(
                 .clip(RoundedCornerShape(26.dp))
                 .background(T.navBg)
                 .border(1.dp, T.navBorder, RoundedCornerShape(26.dp))
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BottomNavItem.values()
@@ -775,7 +822,7 @@ private fun BottomBar(
                     val tint = if (isActive) T.coral else T.navInactive
                     Column(
                         modifier = Modifier
-                            .weight(if (item == BottomNavItem.Voluntariados) 1.5f else 1f)
+                            .weight(if (item == BottomNavItem.Voluntariados) 1.2f else 0.95f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(18.dp))
                             .selectable(selected = isActive, role = Role.Tab, onClick = { onNavigate(item.route) }),
@@ -798,7 +845,7 @@ private fun BottomBar(
                             fontSize = 11.sp,
                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                             color = tint,
-                            maxLines = if (item == BottomNavItem.Voluntariados) 2 else 1,
+                            maxLines = 1,
                             textAlign = TextAlign.Center,
                             lineHeight = 12.sp,
                         )

@@ -390,6 +390,8 @@ data class ForoCanal(
     val es_tutor: Boolean = false,
     val ultimo_mensaje: String? = null,
     val ultima_fecha: String? = null,
+    /** Anuncios sin leer en este foro (notificaciones anuncio_foro pendientes). */
+    val no_leidos: Int = 0,
 )
 
 /** Mensaje del foro de un voluntariado; canal "anuncios" (solo tutores) o "chat". */
