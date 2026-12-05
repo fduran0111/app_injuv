@@ -108,7 +108,7 @@ fun ApplicationDetailScreen(oportunidadId: Int, onBack: () -> Unit, onOpenOrg: (
     }
 }
 
-/** El usuario retiró su postulación o declinó participar: puede volver a postular. */
+/** El usuario retiró su postulación o declinó participar: retirarse es definitivo (no puede repostular). */
 private fun MiPostulacion.retirada() =
     estado == "Declinada por usuario" || (estado == "Seleccionado" && estado_confirmacion == "No confirmado")
 
@@ -128,7 +128,7 @@ private fun DetalleOportunidad(
     var postulando by remember { mutableStateOf(false) }
     var postulada by remember { mutableStateOf(false) }
     var miPostulacion by remember(opportunity.id) {
-        mutableStateOf<MiPostulacion?>(opportunity.mi_postulacion?.takeUnless { it.retirada() })
+        mutableStateOf<MiPostulacion?>(opportunity.mi_postulacion)
     }
 
     fun enviarPostulacion(respuestas: Map<String, String> = emptyMap()) {
@@ -141,6 +141,12 @@ private fun DetalleOportunidad(
                 postulada = true
                 onPostulado()
             } catch (e: ApiException) {
+                if (e.code == 409) {
+                    // Ya existe una postulación (vigente o retirada): refrescar para
+                    // mostrar su estado real en lugar de solo el error.
+                    runCatching { ApiClient.call { oportunidad(opportunity.id) }.mi_postulacion }
+                        .getOrNull()?.let { miPostulacion = it }
+                }
                 Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
             } finally {
                 postulando = false
@@ -314,6 +320,8 @@ private fun DetalleOportunidad(
             Box(Modifier.fillMaxWidth().height(1.dp).background(T.border1))
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 when {
+                    miPostulacion?.retirada() == true ->
+                        AvisoSinPostular("Te retiraste de este voluntariado. Retirarse es definitivo: no puedes volver a postular.")
                     miPostulacion != null -> Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

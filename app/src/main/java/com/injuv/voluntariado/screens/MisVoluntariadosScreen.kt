@@ -49,6 +49,7 @@ fun MisVoluntariadosScreen(
     val scope = rememberCoroutineScope()
     val carga = rememberCarga { ApiClient.call { misPostulaciones() } }
     var retirando by remember { mutableStateOf<PostulacionUsuario?>(null) }
+    var declinando by remember { mutableStateOf<PostulacionUsuario?>(null) }
     fun accion(mensajeOk: String, llamada: suspend () -> Unit) {
         scope.launch {
             try {
@@ -85,8 +86,12 @@ fun MisVoluntariadosScreen(
                             grupo == Grupo.Seleccionadas && !p.voluntariado_terminado && !p.rechazo_participacion && p.estado_confirmacion != "No confirmado" -> ActiveProgramCard(
                                 p, onAbrir = { onDetalle(p.oportunidad_id) }, onForo = { onForo(p.oportunidad_id) },
                                 onMaterial = { onMaterial(p.oportunidad_id) }, onConfirmar = { confirma ->
-                                    accion(if (confirma) "Participación confirmada" else "Participación declinada") {
-                                        ApiClient.call { confirmar(p.id, ConfirmacionBody(if (confirma) "Confirmado" else "No confirmado")) }
+                                    if (confirma) {
+                                        accion("Participación confirmada") {
+                                            ApiClient.call { confirmar(p.id, ConfirmacionBody("Confirmado")) }
+                                        }
+                                    } else {
+                                        declinando = p
                                     }
                                 }, modifier = mod,
                             )
@@ -104,7 +109,7 @@ fun MisVoluntariadosScreen(
         AlertDialog(
             onDismissRequest = { retirando = null },
             title = { Text("¿Retirar tu postulación?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
-            text = { Text("Dejarás de participar en el proceso de \"${p.oportunidad_titulo}\". Esta acción no se puede deshacer.", fontFamily = InstrumentSans) },
+            text = { Text("Dejarás de participar en el proceso de \"${p.oportunidad_titulo}\". Retirarse es definitivo: no podrás volver a postular a este voluntariado.", fontFamily = InstrumentSans) },
             confirmButton = {
                 TextButton(onClick = {
                     retirando = null
@@ -112,6 +117,20 @@ fun MisVoluntariadosScreen(
                 }) { Text("Retirar", color = T.coral) }
             },
             dismissButton = { TextButton(onClick = { retirando = null }) { Text("Cancelar") } },
+        )
+    }
+    declinando?.let { p ->
+        AlertDialog(
+            onDismissRequest = { declinando = null },
+            title = { Text("¿No podrás participar?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
+            text = { Text("La organización dejará de contar contigo para \"${p.oportunidad_titulo}\". Esto es definitivo: no podrás volver a postular a este voluntariado.", fontFamily = InstrumentSans) },
+            confirmButton = {
+                TextButton(onClick = {
+                    declinando = null
+                    accion("Participación declinada") { ApiClient.call { confirmar(p.id, ConfirmacionBody("No confirmado")) } }
+                }) { Text("No puedo participar", color = T.coral) }
+            },
+            dismissButton = { TextButton(onClick = { declinando = null }) { Text("Cancelar") } },
         )
     }
 }

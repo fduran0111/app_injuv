@@ -82,7 +82,7 @@ fun ForumScreen(
     headerTitle: String = "Foro de anuncios",
     badge: String? = "TUTOR",
     placeholder: String = "Escribe un anuncio...",
-    readOnlyText: String = "Solo lectura — únicamente el tutor puede publicar anuncios",
+    readOnlyText: String = "Solo lectura — únicamente el equipo del voluntariado puede publicar anuncios",
     onSend: (String) -> Unit = {},
     canPin: Boolean = false,
     onToggleFijar: (ForumMessage) -> Unit = {},
