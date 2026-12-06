@@ -431,7 +431,8 @@ private fun PreguntasScreen(
                                 onClick = {
                                     val nuevas = if (q.multiple) {
                                         if (opcion in elegidas) elegidas - opcion else elegidas + opcion
-                                    } else setOf(opcion)
+                                        // No obligatoria: tocar la opción elegida la deselecciona (queda en blanco).
+                                    } else if (!q.obligatoria && opcion in elegidas) emptySet() else setOf(opcion)
                                     respuestas = respuestas + (q.id to nuevas.joinToString("\n"))
                                 },
                             )
@@ -450,7 +451,10 @@ private fun PreguntasScreen(
                             OpcionRespuesta(
                                 texto = opcion,
                                 seleccionada = respuestas[q.id] == opcion,
-                                onClick = { respuestas = respuestas + (q.id to opcion) },
+                                onClick = {
+                                    respuestas = if (!q.obligatoria && respuestas[q.id] == opcion) respuestas - q.id
+                                        else respuestas + (q.id to opcion)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         }
