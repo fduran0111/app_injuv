@@ -129,6 +129,24 @@ fun ForumsScreen(
                             )
                         }
                     }
+                    if (channel.unread > 0) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(T.coral),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "${channel.unread}",
+                                fontFamily = InstrumentSans,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = androidx.compose.ui.graphics.Color.White,
+                            )
+                        }
+                        Spacer(Modifier.size(8.dp))
+                    }
                     FlechaCircular()
                 }
             }
