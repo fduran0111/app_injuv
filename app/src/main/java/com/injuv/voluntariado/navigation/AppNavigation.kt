@@ -489,6 +489,8 @@ fun InjuvApp(
                             programTitle = orgOportunidades.find { it.id == programId }?.titulo ?: "Voluntariado",
                             programId = programId,
                             readOnly = !puedePasarLista(programId),
+                            fechaInicio = orgOportunidades.find { it.id == programId }?.fecha_inicio_voluntariado,
+                            fechaFin = orgOportunidades.find { it.id == programId }?.fecha_fin_voluntariado,
                             excludeUserIds = orgOportunidades.find { it.id == programId }?.encargados_ids.orEmpty().toSet() + listOfNotNull(usuario?.id),
                             onSaved = { attendanceVersion++ },
                             onBack = { navController.popBackStack() },
@@ -578,6 +580,8 @@ fun InjuvApp(
                         AttendanceRoute(
                             programTitle = tutorPrograms.find { it.id == programId }?.titulo ?: "Voluntariado",
                             programId = programId,
+                            fechaInicio = tutorPrograms.find { it.id == programId }?.fecha_inicio_voluntariado,
+                            fechaFin = tutorPrograms.find { it.id == programId }?.fecha_fin_voluntariado,
                             excludeUserIds = tutorPrograms.find { it.id == programId }?.encargados_ids.orEmpty().toSet() + listOfNotNull(usuario?.id),
                             onSaved = { attendanceVersion++ },
                             onBack = { navController.popBackStack() },

@@ -24,12 +24,22 @@ internal fun AttendanceRoute(
     onBack: () -> Unit,
     readOnly: Boolean = false,
     excludeUserIds: Set<Int> = emptySet(),
+    fechaInicio: String? = null,
+    fechaFin: String? = null,
     onSaved: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hoy = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    var fecha by rememberSaveable(programId) { mutableStateOf(hoy) }
+    // El backend solo acepta listas dentro del período del voluntariado y no futuras.
+    val minFecha = fechaInicio?.takeIf { it.isNotBlank() }
+    val maxFecha = listOfNotNull(fechaFin?.takeIf { it.isNotBlank() }, hoy).minOrNull()
+    val fechaInicial = when {
+        minFecha != null && hoy < minFecha -> minFecha
+        maxFecha != null && hoy > maxFecha -> maxFecha
+        else -> hoy
+    }
+    var fecha by rememberSaveable(programId) { mutableStateOf(fechaInicial) }
     var saving by remember { mutableStateOf(false) }
     val roster = rememberCarga(programId, excludeUserIds) {
         ApiClient.call { postulantes(programId) }.filter { it.participa && it.usuario_id !in excludeUserIds }
@@ -45,6 +55,8 @@ internal fun AttendanceRoute(
                 roster = lista.map { RosterEntry(it.id, it.usuario_nombre.ifBlank { it.usuario_email }) },
                 initialDateKey = hoy,
                 dateKey = fechaConsultada,
+                minDateKey = minFecha,
+                maxDateKey = maxFecha,
                 selectDate = { if (!saving) fecha = it },
                 initialPresent = presentes,
                 saving = saving,

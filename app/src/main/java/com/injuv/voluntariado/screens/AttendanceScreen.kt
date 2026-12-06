@@ -73,6 +73,8 @@ fun AttendanceScreen(
     onBack: () -> Unit,
     readOnly: Boolean = false,
     saving: Boolean = false,
+    minDateKey: String? = null,
+    maxDateKey: String? = null,
 ) {
     val T = LocalAppColors.current
     val context = LocalContext.current
@@ -277,7 +279,12 @@ fun AttendanceScreen(
             calendar.get(Calendar.YEAR),
             calendar.get(Calendar.MONTH),
             calendar.get(Calendar.DAY_OF_MONTH),
-        ).show()
+        ).apply {
+            // Solo días del período del voluntariado, no futuros (igual que el backend).
+            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            minDateKey?.let { k -> fmt.parse(k)?.let { datePicker.minDate = it.time } }
+            maxDateKey?.let { k -> fmt.parse(k)?.let { datePicker.maxDate = it.time } }
+        }.show()
     }
 
     pendingDateKey?.let { key ->
