@@ -209,6 +209,8 @@ fun InjuvApp(
     // "Por calificar" ya tiene su sección con acción, así que ese tipo no se repite en la lista.
     val visibles = notificaciones.filter { it.tipo != "pendiente_calificar" && notifPrefs.permite(it.tipo) }
     val noLeidas = visibles.filter { !it.leida }
+    // Las cuentas de organización tienen su historial en solo lectura: no califican (403).
+    val puedeCalificar = usuario?.rol == "user"
 
     fun marcarLeidas() {
         if (notificaciones.none { !it.leida }) return
@@ -233,7 +235,8 @@ fun InjuvApp(
                 postulaciones = lista
                 // Voluntariados terminados pendientes de tu reseña a la organización.
                 val recordadas = SessionManager.calificarVistos()
-                val nuevasCalificar = lista.filter { it.pendienteCalificarOrg() && it.id !in recordadas }
+                val nuevasCalificar = if (usuario?.rol != "user") emptyList()
+                    else lista.filter { it.pendienteCalificarOrg() && it.id !in recordadas }
                 if (nuevasCalificar.any { n -> calificarPendientes.none { it.id == n.id } } && notifPrefs.permiteCalificar()) {
                     showStatusAlert = true
                 }
@@ -268,6 +271,13 @@ fun InjuvApp(
             "nueva_postulacion" -> navController.goTo("org")
             "encargado_asignado" -> navController.goTo("tutor_list")
             "pendiente_calificar" -> navController.goTo("profile")
+            // Certificados de asistencia por emitir: a la lista de ese voluntariado si se gestiona.
+            "certificado_asistencia" -> when {
+                opId != null && esSuperTutor -> navController.navigate("org_attendance/$opId")
+                opId != null && tutorias.any { it.id == opId } -> navController.navigate("tutor_home/$opId")
+                else -> navController.goTo("org")
+            }
+            "miembro_agregado" -> navController.goTo("org")
             else -> navController.goTo("applications")
         }
     }
@@ -451,7 +461,7 @@ fun InjuvApp(
                             postulaciones = postulaciones,
                             onBack = { navController.popBackStack() },
                             onOpen = { abrirNotificacion(it) },
-                            pendientesCalificar = if (notifPrefs.permiteCalificar()) postulaciones.filter { it.pendienteCalificarOrg() } else emptyList(),
+                            pendientesCalificar = if (puedeCalificar && notifPrefs.permiteCalificar()) postulaciones.filter { it.pendienteCalificarOrg() } else emptyList(),
                             onCalificar = { navController.goTo("profile") },
                             mostrarEstado = notifPrefs.permiteResumen(),
                             desactivadas = !notifPrefs.activas,
@@ -484,9 +494,12 @@ fun InjuvApp(
                         arguments = listOf(navArgument("programId") { type = NavType.IntType }),
                     ) { entry ->
                         val programId = entry.arguments?.getInt("programId") ?: 0
+                        val op = orgOportunidades.find { it.id == programId }
                         AttendanceRoute(
-                            programTitle = orgOportunidades.find { it.id == programId }?.titulo ?: "Voluntariado",
+                            programTitle = op?.titulo ?: "Voluntariado",
                             programId = programId,
+                            fechaInicio = op?.fecha_inicio_voluntariado,
+                            fechaFin = op?.fecha_fin_voluntariado,
                             readOnly = !puedePasarLista(programId),
                             excludeUserIds = orgOportunidades.find { it.id == programId }?.encargados_ids.orEmpty().toSet() + listOfNotNull(usuario?.id),
                             onSaved = { attendanceVersion++ },
@@ -559,10 +572,17 @@ fun InjuvApp(
                             ApiClient.call { postulantes(program.id) }.filter { it.participa && it.usuario_id !in excluidos }
                         }
                         val inscritos = roster.datos.orEmpty()
+                        // asistencia_actividad ahora significa 100 % de asistencia: "Presentes hoy"
+                        // se cuenta desde la lista del día (zona horaria de Chile).
+                        val presentesHoy = rememberCarga(program.id, attendanceVersion, inscritos) {
+                            val ids = inscritos.map { it.id }.toSet()
+                            ApiClient.call { asistencias(program.id, hoyEnChile()) }
+                                .count { it.presente && it.postulacion_id in ids }
+                        }
                         TutorDashboardScreen(
                             program = program.comoPrograma(),
                             enrolledCount = inscritos.size,
-                            presentToday = inscritos.count { it.asistencia_actividad == "SI" },
+                            presentToday = presentesHoy.datos ?: 0,
                             onAttendance = { navController.navigate("attendance/${program.id}") },
                             onOpenForum = { navController.navigate("forum/${program.id}") },
                             onBack = { navController.popBackStack() },
@@ -574,9 +594,12 @@ fun InjuvApp(
                         arguments = listOf(navArgument("programId") { type = NavType.IntType }),
                     ) { entry ->
                         val programId = entry.arguments?.getInt("programId") ?: 0
+                        val op = tutorPrograms.find { it.id == programId }
                         AttendanceRoute(
-                            programTitle = tutorPrograms.find { it.id == programId }?.titulo ?: "Voluntariado",
+                            programTitle = op?.titulo ?: "Voluntariado",
                             programId = programId,
+                            fechaInicio = op?.fecha_inicio_voluntariado,
+                            fechaFin = op?.fecha_fin_voluntariado,
                             excludeUserIds = tutorPrograms.find { it.id == programId }?.encargados_ids.orEmpty().toSet() + listOfNotNull(usuario?.id),
                             onSaved = { attendanceVersion++ },
                             onBack = { navController.popBackStack() },
@@ -585,20 +608,17 @@ fun InjuvApp(
                     composable("edit_profile") {
                         EditProfileScreen(
                             profile = userProfile,
-                            onSave = { updated ->
+                            emailActual = usuario?.email.orEmpty(),
+                            onSave = { updated, passwordActual ->
                                 val antes = userProfile
                                 val cuenta = usuario ?: return@EditProfileScreen
-                                scope.launch {
-                                    runCatching { guardarPerfil(context, cuenta, antes, updated) }
-                                        .onSuccess { u ->
-                                            SessionManager.actualizarUsuario(u)
-                                            userProfile = updated
-                                            profilePrefs.save(updated)
-                                            session.login(u.nombreCompleto, u.email)
-                                            navController.popBackStack()
-                                        }
-                                        .onFailure(::avisar)
-                                }
+                                // Si falla, la excepción sube a la pantalla, que muestra el mensaje.
+                                val u = guardarPerfil(context, cuenta, antes, updated, passwordActual)
+                                SessionManager.actualizarUsuario(u)
+                                userProfile = updated
+                                profilePrefs.save(updated)
+                                session.login(u.nombreCompleto, u.email)
+                                navController.popBackStack()
                             },
                             onBack = { navController.popBackStack() },
                         )
@@ -721,7 +741,7 @@ fun InjuvApp(
                 abrirNotificacion(it)
             },
             mostrarResumen = notifPrefs.permiteResumen(),
-            porCalificar = if (notifPrefs.permiteCalificar()) calificarPendientes else emptyList(),
+            porCalificar = if (puedeCalificar && notifPrefs.permiteCalificar()) calificarPendientes else emptyList(),
             onCalificar = {
                 calificarPendientes.forEach { SessionManager.guardarCalificarVisto(it.id) }
                 calificarPendientes = emptyList()
@@ -807,6 +827,12 @@ private fun BottomBar(
         }
     }
 }
+
+/** Fecha de hoy (yyyy-MM-dd) en Chile, la misma referencia que usa el backend para pasar lista. */
+private fun hoyEnChile(): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+        timeZone = java.util.TimeZone.getTimeZone("America/Santiago")
+    }.format(java.util.Date())
 
 /** Rellena los campos vacíos del perfil local con los datos de la cuenta en el backend. */
 private fun UserProfile.completarCon(u: Usuario): UserProfile = copy(

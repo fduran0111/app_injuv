@@ -29,6 +29,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Lock
@@ -50,6 +54,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +71,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,14 +108,42 @@ private fun Modifier.dashedBorder(width: Dp, color: Color, cornerRadius: Dp) = d
 @Composable
 fun EditProfileScreen(
     profile: UserProfile,
-    onSave: (UserProfile) -> Unit,
+    /** Correo actual de la cuenta: si el editado difiere, el backend exige la contraseña. */
+    emailActual: String,
+    /** Guarda en el backend; lanza una excepción con el mensaje a mostrar si falla. */
+    onSave: suspend (perfil: UserProfile, passwordActual: String?) -> Unit,
     onBack: () -> Unit,
 ) {
     val T = LocalAppColors.current
     var draft by remember { mutableStateOf(profile) }
     var section by remember { mutableStateOf(EditSection.Photo) }
+    var guardando by remember { mutableStateOf(false) }
+    var pidiendoPassword by remember { mutableStateOf(false) }
+    var errorPassword by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     val context = LocalContext.current
+    val cambiaCorreo = !draft.email.trim().equals(emailActual.trim(), ignoreCase = true)
+
+    fun guardar(password: String?) {
+        if (guardando) return
+        guardando = true
+        errorPassword = null
+        scope.launch {
+            try {
+                onSave(draft, password)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val mensaje = e.message ?: "No se pudo guardar el perfil."
+                // Con el diálogo abierto el error se muestra junto al campo para reintentar ahí.
+                if (pidiendoPassword) errorPassword = mensaje
+                else Toast.makeText(context, mensaje, Toast.LENGTH_LONG).show()
+            } finally {
+                guardando = false
+            }
+        }
+    }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching {
@@ -212,17 +251,115 @@ fun EditProfileScreen(
                 Text("Cancelar", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             Button(
-                onClick = { onSave(draft) },
+                onClick = {
+                    if (cambiaCorreo) {
+                        errorPassword = null
+                        pidiendoPassword = true
+                    } else {
+                        guardar(null)
+                    }
+                },
+                enabled = !guardando,
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = T.action, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = T.action,
+                    contentColor = Color.White,
+                    disabledContainerColor = T.action.copy(alpha = 0.45f),
+                    disabledContentColor = Color.White,
+                ),
             ) {
-                Text("Guardar", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                if (guardando && !pidiendoPassword) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Guardando…", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                } else {
+                    Text("Guardar", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
             }
         }
     }
+
+    if (pidiendoPassword) {
+        ConfirmarPasswordDialog(
+            nuevoCorreo = draft.email.trim(),
+            guardando = guardando,
+            error = errorPassword,
+            onEditar = { errorPassword = null },
+            onConfirmar = { guardar(it) },
+            onCancelar = { pidiendoPassword = false },
+        )
+    }
+}
+
+/** Cambiar el correo de acceso exige confirmar la contraseña actual. */
+@Composable
+private fun ConfirmarPasswordDialog(
+    nuevoCorreo: String,
+    guardando: Boolean,
+    error: String?,
+    onEditar: () -> Unit,
+    onConfirmar: (String) -> Unit,
+    onCancelar: () -> Unit,
+) {
+    val T = LocalAppColors.current
+    var password by remember { mutableStateOf("") }
+    var mostrar by remember { mutableStateOf(false) }
+    val puedeEnviar = password.isNotBlank() && !guardando
+    AlertDialog(
+        onDismissRequest = { if (!guardando) onCancelar() },
+        title = { Text("Confirma tu contraseña", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Vas a cambiar tu correo de acceso a $nuevoCorreo. Ingresa tu contraseña actual para continuar.",
+                    fontFamily = InstrumentSans,
+                    fontSize = 14.sp,
+                    color = T.textSecondary,
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        onEditar()
+                    },
+                    label = { Text("Contraseña actual") },
+                    singleLine = true,
+                    enabled = !guardando,
+                    isError = error != null,
+                    visualTransformation = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (puedeEnviar) onConfirmar(password) }),
+                    trailingIcon = {
+                        IconButton(onClick = { mostrar = !mostrar }) {
+                            Icon(
+                                if (mostrar) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (mostrar) "Ocultar contraseña" else "Mostrar contraseña",
+                                tint = T.textMuted,
+                            )
+                        }
+                    },
+                    supportingText = error?.let { { Text(it, fontFamily = InstrumentSans) } },
+                    colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirmar(password) }, enabled = puedeEnviar) {
+                if (guardando) {
+                    CircularProgressIndicator(color = T.action, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(if (guardando) "Guardando…" else "Confirmar y guardar", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, enabled = !guardando) { Text("Cancelar", fontFamily = InstrumentSans) }
+        },
+    )
 }
 
 @Composable

@@ -42,7 +42,14 @@ object ApiClient {
             chain.request()
         }
         val response = chain.proceed(request)
-        if (response.code == 401 && token != null) SessionManager.onSessionExpired()
+        // Solo si el token enviado sigue siendo el de la sesión (no uno ya reemplazado por un nuevo login).
+        if (response.code == 401 && token != null && token == SessionManager.token) {
+            // peekBody no consume la respuesta: Retrofit todavía puede leer el error.
+            val detalle = runCatching { response.peekBody(16_384).string() }.getOrNull()
+                ?.let { runCatching { json.parseToJsonElement(it).jsonObject["detail"] }.getOrNull() }
+                ?.let { (it as? JsonPrimitive)?.contentOrNull }
+            SessionManager.onSessionExpired(detalle)
+        }
         response
     }
 

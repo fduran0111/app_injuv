@@ -58,9 +58,15 @@ suspend fun guardarAsistenciaDia(oportunidadId: Int, fecha: String, roster: List
 
 /**
  * Guarda en el backend los datos de la cuenta (nombre, correo, teléfono, ubicación y foto).
- * La privacidad es solo local del teléfono.
+ * La privacidad es solo local del teléfono. Si cambia el correo, el backend exige la contraseña actual.
  */
-suspend fun guardarPerfil(context: Context, usuario: Usuario, antes: UserProfile, despues: UserProfile): Usuario {
+suspend fun guardarPerfil(
+    context: Context,
+    usuario: Usuario,
+    antes: UserProfile,
+    despues: UserProfile,
+    passwordActual: String? = null,
+): Usuario {
     val (nombre, apellido) = separarNombre(despues.name.trim(), usuario)
     var actualizado = ApiClient.call {
         actualizarPerfil(
@@ -75,6 +81,7 @@ suspend fun guardarPerfil(context: Context, usuario: Usuario, antes: UserProfile
                 sexo = usuario.sexo.ifBlank { null },
                 fecha_nacimiento = usuario.fecha_nacimiento,
                 acerca_de = despues.about.trim().ifBlank { null },
+                password_actual = passwordActual?.ifBlank { null },
             ),
         )
     }

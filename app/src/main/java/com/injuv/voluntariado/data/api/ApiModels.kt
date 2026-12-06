@@ -177,6 +177,9 @@ data class PostulacionUsuario(
     val organizacion_nombre: String = "",
     val created_at: String? = null,
     val updated_at: String? = null,
+    /** Días con lista pasada en que estuvo presente / días en que el tutor pasó lista. */
+    val dias_asistidos: Int = 0,
+    val dias_con_lista: Int = 0,
 )
 
 @Serializable
@@ -264,6 +267,8 @@ data class PerfilUsuarioBody(
     val sexo: String?,
     val fecha_nacimiento: String?,
     val acerca_de: String? = null,
+    /** Obligatoria cuando cambia el correo. */
+    val password_actual: String? = null,
 )
 
 /**
@@ -343,13 +348,16 @@ data class PostulacionOrg(
     val usuario_id: Int? = null,
     val estado: String = "Pendiente de revisión",
     val estado_confirmacion: String = "Pendiente",
-    /** "SI" | "No" | "No aplica" */
+    /** "SI" | "No" | "No aplica"; asistencia_actividad = "SI" significa 100 % de asistencia. */
     val asistencia_capacitacion: String = "No aplica",
     val asistencia_actividad: String = "No aplica",
     val horas_voluntariado: Double = 0.0,
     val rechazo_participacion: Boolean = false,
     val usuario_nombre: String = "",
     val usuario_email: String = "",
+    /** Días con lista pasada en que estuvo presente / días en que se pasó lista. */
+    val dias_asistidos: Int = 0,
+    val dias_con_lista: Int = 0,
 ) {
     /** Participa del voluntariado: seleccionado y no se retiró ni rechazó. */
     val participa: Boolean get() = estado == "Seleccionado" && !rechazo_participacion
