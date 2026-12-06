@@ -22,6 +22,10 @@ object SessionManager {
     private val _user = MutableStateFlow<Usuario?>(null)
     val user: StateFlow<Usuario?> = _user.asStateFlow()
 
+    /** true una vez tras una expiración por 401, para que el login muestre el aviso. */
+    private val _expirada = MutableStateFlow(false)
+    val expirada: StateFlow<Boolean> = _expirada.asStateFlow()
+
     @Volatile
     var token: String? = null
         private set
@@ -59,7 +63,16 @@ object SessionManager {
         prefs.edit().clear().apply()
     }
 
-    internal fun onSessionExpired() = cerrarSesion()
+    internal fun onSessionExpired() {
+        // Solo se avisa si había sesión: sin token no hay nada que haya "expirado".
+        if (token != null) _expirada.value = true
+        cerrarSesion()
+    }
+
+    /** La pantalla de login consume el aviso una vez mostrado. */
+    fun consumirExpirada() {
+        _expirada.value = false
+    }
 
     // ---------- Recordatorios de calificación ya mostrados ----------
 

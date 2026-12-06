@@ -586,11 +586,11 @@ fun InjuvApp(
                     composable("edit_profile") {
                         EditProfileScreen(
                             profile = userProfile,
-                            onSave = { updated ->
+                            onSave = { updated, passwordActual ->
                                 val antes = userProfile
                                 val cuenta = usuario ?: return@EditProfileScreen
                                 scope.launch {
-                                    runCatching { guardarPerfil(context, cuenta, antes, updated) }
+                                    runCatching { guardarPerfil(context, cuenta, antes, updated, passwordActual) }
                                         .onSuccess { u ->
                                             SessionManager.actualizarUsuario(u)
                                             userProfile = updated

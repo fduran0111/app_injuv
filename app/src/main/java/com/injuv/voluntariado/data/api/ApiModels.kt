@@ -259,6 +259,8 @@ data class PerfilUsuarioBody(
     val nombre: String,
     val apellido: String,
     val email: String,
+    // Solo se envía (y se exige en el backend) cuando el correo cambia.
+    val password_actual: String? = null,
     val telefono: String?,
     val region: String?,
     val ciudad: String?,

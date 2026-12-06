@@ -34,6 +34,8 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -67,6 +69,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,12 +101,16 @@ private fun Modifier.dashedBorder(width: Dp, color: Color, cornerRadius: Dp) = d
 @Composable
 fun EditProfileScreen(
     profile: UserProfile,
-    onSave: (UserProfile) -> Unit,
+    onSave: (UserProfile, String) -> Unit,
     onBack: () -> Unit,
 ) {
     val T = LocalAppColors.current
     var draft by remember { mutableStateOf(profile) }
     var section by remember { mutableStateOf(EditSection.Photo) }
+    // Cambio de correo: el backend exige la contraseña actual (solo si el correo difiere).
+    var passwordActual by remember { mutableStateOf("") }
+    var errorLocal by remember { mutableStateOf<String?>(null) }
+    val cambiaCorreo = !draft.email.trim().equals(profile.email.trim(), ignoreCase = true)
 
     val context = LocalContext.current
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -182,6 +190,9 @@ fun EditProfileScreen(
                 EditSection.Contact -> ContactSection(
                     draft = draft,
                     onChange = { draft = it },
+                    pidePassword = cambiaCorreo,
+                    password = passwordActual,
+                    onPassword = { passwordActual = it; errorLocal = null },
                 )
                 EditSection.About -> AboutSection(
                     about = draft.about,
@@ -194,12 +205,25 @@ fun EditProfileScreen(
             }
         }
 
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(T.navBg)
                 .border(1.dp, T.navBorder)
                 .padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+        if (errorLocal != null) {
+            Text(
+                errorLocal!!,
+                fontFamily = InstrumentSans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                color = T.coral,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OutlinedButton(
@@ -212,7 +236,13 @@ fun EditProfileScreen(
                 Text("Cancelar", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             Button(
-                onClick = { onSave(draft) },
+                onClick = {
+                    if (cambiaCorreo && passwordActual.isBlank()) {
+                        errorLocal = "Ingresa tu contraseña actual para cambiar el correo"
+                    } else {
+                        onSave(draft, passwordActual)
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),
@@ -221,6 +251,7 @@ fun EditProfileScreen(
             ) {
                 Text("Guardar", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
+        }
         }
     }
 }
@@ -342,7 +373,14 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 )
 
 @Composable
-private fun ContactSection(draft: UserProfile, onChange: (UserProfile) -> Unit) {
+private fun ContactSection(
+    draft: UserProfile,
+    onChange: (UserProfile) -> Unit,
+    pidePassword: Boolean,
+    password: String,
+    onPassword: (String) -> Unit,
+) {
+    var mostrarPassword by remember { mutableStateOf(false) }
     SectionBody(
         title = "Información de contacto",
         description = "Actualiza tu correo, teléfono y ubicación.",
@@ -356,6 +394,28 @@ private fun ContactSection(draft: UserProfile, onChange: (UserProfile) -> Unit) 
             colors = fieldColors(),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (pidePassword) {
+            OutlinedTextField(
+                value = password,
+                onValueChange = onPassword,
+                label = { Text("Contraseña actual") },
+                supportingText = { Text("La pedimos para confirmar el cambio de correo.") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = if (mostrarPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                trailingIcon = {
+                    IconButton(onClick = { mostrarPassword = !mostrarPassword }) {
+                        Icon(
+                            if (mostrarPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (mostrarPassword) "Ocultar" else "Mostrar",
+                        )
+                    }
+                },
+                colors = fieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         OutlinedTextField(
             value = draft.phone,
             onValueChange = { onChange(draft.copy(phone = it)) },

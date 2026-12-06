@@ -35,12 +35,19 @@ android {
             //   injuv.api.debug=https://plataforma-web-injuv-r05k.onrender.com/
             //   injuv.api.debug=http://192.168.1.20:8000/
             buildConfigField("String", "API_BASE_URL", "\"${apiUrl("injuv.api.debug", "http://10.0.2.2:8000/")}\"")
+            // Web pública para "¿Olvidaste tu contraseña?" (se abre en el navegador).
+            buildConfigField("String", "WEB_BASE_URL", "\"${apiUrl("injuv.web.debug", "https://plataforma-web-injuv.vercel.app/")}\"")
         }
         release {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
                 "\"${apiUrl("injuv.api.release", "https://plataforma-web-injuv-r05k.onrender.com/")}\"",
+            )
+            buildConfigField(
+                "String",
+                "WEB_BASE_URL",
+                "\"${apiUrl("injuv.web.release", "https://plataforma-web-injuv.vercel.app/")}\"",
             )
             isMinifyEnabled = true
             isShrinkResources = true

@@ -10,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.em
 import androidx.core.view.WindowCompat
@@ -60,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.injuv.voluntariado.BuildConfig
 import com.injuv.voluntariado.R
 import com.injuv.voluntariado.data.api.ApiClient
 import com.injuv.voluntariado.data.api.ApiException
@@ -115,6 +118,17 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
     var showPassword by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Aviso informativo (p. ej. sesión expirada por cambio de contraseña en otro dispositivo).
+    var aviso by remember { mutableStateOf<String?>(null) }
+    val uriHandler = LocalUriHandler.current
+    val expirada by SessionManager.expirada.collectAsState()
+    LaunchedEffect(expirada) {
+        if (expirada) {
+            aviso = "Tu sesión expiró. Ingresa nuevamente"
+            isLogin = true
+            SessionManager.consumirExpirada()
+        }
+    }
 
     // Campos sobre vidrio oscuro: siempre claros, sin importar el tema de la app.
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -351,6 +365,25 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
                 )
             }
 
+            if (isLogin) {
+                TextButton(
+                    onClick = { uriHandler.openUri("${BuildConfig.WEB_BASE_URL}recuperar") },
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(
+                        "¿Olvidaste tu contraseña?",
+                        fontFamily = InstrumentSans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        color = Color(0xFF8DB9FF),
+                    )
+                }
+            }
+
+            if (aviso != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(aviso!!, fontFamily = InstrumentSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Color(0xFFF2A93B))
+            }
             if (error != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(error!!, fontFamily = InstrumentSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Color(0xFFFF9EA1))
