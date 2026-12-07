@@ -123,8 +123,10 @@ fun ProfileScreen(
     val enCurso = todas.filter { it.enCurso() }
     val postuladas = todas.filter { it.enProceso() }
     val terminadas = todas.filter { !it.enCurso() && !it.enProceso() && !it.retirada() }
+    // Las cuentas de organización ven su historial en solo lectura (el backend responde 403).
+    val soloLectura = usuario?.rol?.let { it != "user" } == true
     // Voluntariados terminados donde la ONG ya evaluó y falta la reseña del voluntario.
-    val pendientesCalificar = todas.filter { it.pendienteCalificarOrg() }
+    val pendientesCalificar = if (soloLectura) emptyList() else todas.filter { it.pendienteCalificarOrg() }
     var eligiendoCalificar by remember { mutableStateOf(false) }
     var calificando by remember { mutableStateOf<PostulacionUsuario?>(null) }
 

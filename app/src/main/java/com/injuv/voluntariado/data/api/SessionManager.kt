@@ -26,6 +26,10 @@ object SessionManager {
     var token: String? = null
         private set
 
+    private val _motivoCierre = MutableStateFlow<String?>(null)
+    /** Por qué el servidor cerró la sesión (401); el login lo muestra hasta volver a entrar. */
+    val motivoCierre: StateFlow<String?> = _motivoCierre.asStateFlow()
+
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -37,6 +41,7 @@ object SessionManager {
     }
 
     fun guardar(respuesta: TokenResponse) {
+        _motivoCierre.value = null
         token = respuesta.access_token
         prefs.edit().putString(KEY_TOKEN, respuesta.access_token).apply()
         actualizarUsuario(respuesta.user)
@@ -59,7 +64,17 @@ object SessionManager {
         prefs.edit().clear().apply()
     }
 
-    internal fun onSessionExpired() = cerrarSesion()
+    /** Un 401 con token cerró la sesión; [mensaje] es el "detail" del servidor, si vino. */
+    internal fun onSessionExpired(mensaje: String?) {
+        // Solo la primera respuesta 401 decide el motivo (varias llamadas pueden fallar a la vez).
+        if (token == null) return
+        _motivoCierre.value = mensaje?.takeIf { it.isNotBlank() } ?: "Tu sesión expiró. Vuelve a iniciar sesión."
+        cerrarSesion()
+    }
+
+    fun limpiarMotivoCierre() {
+        _motivoCierre.value = null
+    }
 
     // ---------- Recordatorios de calificación ya mostrados ----------
 
