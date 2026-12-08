@@ -565,7 +565,7 @@ private fun MaterialAcademia(oportunidadId: Int) {
     val docs = carga.datos ?: return
     val T = LocalAppColors.current
     Spacer(Modifier.height(24.dp))
-    TituloSeccion("Material de formación", colorTrazo = T.coral)
+    TituloSeccion("Academia", colorTrazo = T.coral)
     Spacer(Modifier.height(10.dp))
     if (docs.isEmpty()) {
         Text(

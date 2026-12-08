@@ -110,7 +110,7 @@ fun ProfileScreen(
     onShowAlert: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleMenu: () -> Unit,
-    onVoluntariados: () -> Unit,
+    onVoluntariados: (() -> Unit)?,
     onEditProfile: () -> Unit = {},
     profile: UserProfile = UserProfile(),
 ) {
@@ -202,7 +202,7 @@ fun ProfileScreen(
             }
         }
 
-        item {
+        if (onVoluntariados != null) item {
             TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Ver mis voluntariados")
                 Icon(Icons.Filled.ChevronRight, contentDescription = null)

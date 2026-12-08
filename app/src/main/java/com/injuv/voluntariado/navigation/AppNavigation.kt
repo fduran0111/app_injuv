@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,15 +71,16 @@ import com.injuv.voluntariado.components.StatusAlertSheet
 import com.injuv.voluntariado.components.bottomNavIcon
 import com.injuv.voluntariado.components.rememberCarga
 import com.injuv.voluntariado.data.NotificationPreferences
-import com.injuv.voluntariado.data.OrgProfile
+import com.injuv.voluntariado.data.claveLectura
+import com.injuv.voluntariado.data.pendientesPorVoluntariado
+import com.injuv.voluntariado.data.tienePanelActivo
+import com.injuv.voluntariado.data.api.Documento
 import com.injuv.voluntariado.data.api.ForoCanal
 import com.injuv.voluntariado.data.api.FijarBody
 import com.injuv.voluntariado.data.api.ForoMensaje
 import com.injuv.voluntariado.data.api.ForoMensajeBody
 import com.injuv.voluntariado.data.OrganizacionState
 import com.injuv.voluntariado.data.api.aForumMessage
-import com.injuv.voluntariado.data.api.aOrgProfile
-import com.injuv.voluntariado.data.api.conCambios
 import com.injuv.voluntariado.data.api.guardarPerfil
 import com.injuv.voluntariado.data.api.ApiClient
 import com.injuv.voluntariado.data.api.ConfirmacionBody
@@ -100,7 +103,6 @@ import com.injuv.voluntariado.screens.AttendanceRoute
 import com.injuv.voluntariado.screens.AuthScreen
 import com.injuv.voluntariado.data.api.Notificacion
 import com.injuv.voluntariado.screens.CertificadosScreen
-import com.injuv.voluntariado.screens.EditOrgScreen
 import com.injuv.voluntariado.screens.EditProfileScreen
 import com.injuv.voluntariado.screens.ForumScreen
 import com.injuv.voluntariado.screens.ForumsScreen
@@ -111,7 +113,6 @@ import com.injuv.voluntariado.screens.NewsScreen
 import com.injuv.voluntariado.screens.NotificationSettingsScreen
 import com.injuv.voluntariado.screens.NotificationsScreen
 import com.injuv.voluntariado.screens.OrgProfileScreen
-import com.injuv.voluntariado.screens.OrganizationScreen
 import com.injuv.voluntariado.screens.ProfileScreen
 import com.injuv.voluntariado.screens.SettingsScreen
 import com.injuv.voluntariado.screens.TutorDashboardScreen
@@ -134,7 +135,6 @@ private val screensWithBottomNav = setOf(
     "tutor_list",
     "tutor_home",
     "forums",
-    "org",
 )
 
 private fun NavHostController.goTo(route: String) {
@@ -163,7 +163,6 @@ fun InjuvApp(
     var tutorProgramId by remember { mutableStateOf(session.tutorProgramId()) }
     var orgVersion by remember { mutableStateOf(0) }
     var attendanceVersion by remember { mutableStateOf(0) }
-    var foros by remember { mutableStateOf<List<ForoCanal>>(emptyList()) }
     val scope = rememberCoroutineScope()
     fun avisar(e: Throwable) {
         Toast.makeText(context, e.message ?: "Ocurrió un error inesperado.", Toast.LENGTH_LONG).show()
@@ -199,14 +198,29 @@ fun InjuvApp(
     // Solo se gestionan los programas que la cuenta realmente tutorea: un acceso heredado
     // (p. ej. una postulación de antes de ser cuenta organización) queda en solo lectura.
     val puedePasarLista = { id: Int -> tutorPrograms.any { it.id == id } }
-    val orgProfile = org.detalle?.aOrgProfile() ?: OrgProfile(name = orgRef?.nombre.orEmpty())
     LaunchedEffect(org, orgVersion) {
         if (orgRef != null) org.cargar()
     }
 
     // Notificaciones del servidor (las mismas de la campana web): leerlas aquí las marca allá.
-    var notificaciones by remember { mutableStateOf<List<Notificacion>>(emptyList()) }
-    var postulaciones by remember { mutableStateOf<List<PostulacionUsuario>>(emptyList()) }
+    var foros by remember(usuario?.id) { mutableStateOf<List<ForoCanal>>(emptyList()) }
+    var lecturaForo by remember(usuario?.id) { mutableIntStateOf(0) }
+    var notificaciones by remember(usuario?.id) { mutableStateOf<List<Notificacion>>(emptyList()) }
+    var postulaciones by remember(usuario?.id) { mutableStateOf<List<PostulacionUsuario>>(emptyList()) }
+    var documentos by remember(usuario?.id) { mutableStateOf<List<Documento>>(emptyList()) }
+    val lecturas = remember { context.getSharedPreferences("lecturas_academia", 0) }
+    val clave = "${ApiClient.baseUrl}:${usuario?.id}"
+    var vistos by remember(clave) { mutableStateOf(lecturas.getStringSet(clave, emptySet()).orEmpty().toSet()) }
+    fun registrarDocumentos(lista: List<Documento>) {
+        val nuevos = vistos + lista.map { it.claveLectura() }
+        if (nuevos != vistos) {
+            vistos = nuevos
+            lecturas.edit().putStringSet(clave, nuevos).apply()
+        }
+    }
+    val pendientes = remember(postulaciones, foros, documentos, vistos) {
+        pendientesPorVoluntariado(postulaciones, foros, documentos, vistos)
+    }
     var calificarPendientes by remember { mutableStateOf<List<PostulacionUsuario>>(emptyList()) }
     var showStatusAlert by remember { mutableStateOf(false) }
     val notifPrefs = remember { NotificationPreferences(context) }
@@ -217,9 +231,15 @@ fun InjuvApp(
     val puedeCalificar = usuario?.rol == "user"
 
     fun marcarLeidas() {
-        if (notificaciones.none { !it.leida }) return
-        notificaciones = notificaciones.map { it.copy(leida = true) }
-        scope.launch { runCatching { ApiClient.call { leerTodasNotificaciones() } } }
+        // Los anuncios se leen en el foro, no al cerrar la campana.
+        val otras = visibles.filter { !it.leida && it.tipo != "anuncio_foro" }
+        scope.launch {
+            for (n in otras) {
+                runCatching { ApiClient.call { leerNotificacion(n.id) } }.onSuccess { leida ->
+                    notificaciones = notificaciones.map { if (it.id == n.id) leida else it }
+                }
+            }
+        }
     }
 
     // Cada 30 s refresca postulaciones y notificaciones; si llega una nueva, el aviso se abre solo.
@@ -246,7 +266,11 @@ fun InjuvApp(
                 }
                 calificarPendientes = nuevasCalificar
             }
-            runCatching { ApiClient.call { foros() } }.onSuccess { foros = it }
+            val version = lecturaForo
+            runCatching { ApiClient.call { foros() } }.onSuccess { if (lecturaForo == version) foros = it }
+            if (postulaciones.any { it.tienePanelActivo }) {
+                runCatching { ApiClient.call { academia() } }.onSuccess { documentos = it }
+            }
             delay(30_000)
         }
     }
@@ -264,24 +288,23 @@ fun InjuvApp(
     val currentBaseRoute = currentRoute.substringBefore("/")
 
     fun abrirNotificacion(n: Notificacion) {
-        if (!n.leida) {
+        if (!n.leida && n.tipo != "anuncio_foro") {
             notificaciones = notificaciones.map { if (it.id == n.id) it.copy(leida = true) else it }
             scope.launch { runCatching { ApiClient.call { leerNotificacion(n.id) } } }
         }
         val opId = n.oportunidadId
         when (n.tipo) {
-            "estado_postulacion", "postulacion_enviada" -> navController.goTo("mis_voluntariados")
+            "estado_postulacion", "postulacion_enviada" -> navController.goTo(if (isOrgMode) "home" else "mis_voluntariados")
             "anuncio_foro" -> if (opId != null) navController.navigate("forum/$opId")
-            "nueva_postulacion" -> navController.goTo("org")
+            "nueva_postulacion", "miembro_agregado" -> navController.goTo(if (isTutorMode) "tutor_list" else "home")
             "encargado_asignado" -> navController.goTo("tutor_list")
             "pendiente_calificar" -> navController.goTo("profile")
             // Certificados de asistencia por emitir: a la lista de ese voluntariado si se gestiona.
             "certificado_asistencia" -> when {
                 opId != null && esSuperTutor -> navController.navigate("org_attendance/$opId")
                 opId != null && tutorias.any { it.id == opId } -> navController.navigate("tutor_home/$opId")
-                else -> navController.goTo("org")
+                else -> navController.goTo("home")
             }
-            "miembro_agregado" -> navController.goTo("org")
             else -> navController.goTo("applications")
         }
     }
@@ -289,7 +312,7 @@ fun InjuvApp(
     // Al entrar a estas pantallas se refrescan las tutorías: si la ONG te acaba de designar,
     // la pestaña Tutoría aparece sin tener que cerrar sesión.
     LaunchedEffect(usuario?.id, currentBaseRoute, orgVersion) {
-        if (tutoriasCargadas == null || currentBaseRoute in setOf("home", "tutor_home", "forums", "tutor_list", "org")) {
+        if (tutoriasCargadas == null || currentBaseRoute in setOf("home", "tutor_home", "forums", "tutor_list")) {
             runCatching { ApiClient.call { tutorias() } }.onSuccess { tutoriasCargadas = it }
         }
     }
@@ -311,6 +334,7 @@ fun InjuvApp(
                     isTutor = isTutorMode,
                     isOrg = isOrgMode,
                     isAdmin = usuario?.rol == "admin",
+                    pendientes = pendientes.values.sumOf { it.total },
                     onNavigate = { route ->
                         menuOpen = false
                         navController.goTo(route)
@@ -401,7 +425,7 @@ fun InjuvApp(
                             onShowAlert = onShowAlert, onToggleMenu = onToggleMenu,
                             onExplorar = { navController.goTo("applications") },
                             onAbrir = { p -> navController.navigate("voluntariado_panel/${p.id}") },
-                            noLeidos = { opId -> foros.find { it.oportunidad_id == opId }?.no_leidos ?: 0 },
+                            noLeidos = { opId -> pendientes[opId]?.total ?: 0 },
                         )
                     }
                     composable(
@@ -415,7 +439,8 @@ fun InjuvApp(
                         } else {
                             VoluntariadoPanelScreen(
                                 p = p,
-                                noLeidos = foros.find { it.oportunidad_id == p.oportunidad_id }?.no_leidos ?: 0,
+                                noLeidos = pendientes[p.oportunidad_id]?.foro ?: 0,
+                                documentosNuevos = pendientes[p.oportunidad_id]?.academia ?: 0,
                                 onForo = { navController.navigate("forum/${p.oportunidad_id}") },
                                 onMaterial = { navController.navigate("academy/${p.oportunidad_id}") },
                                 onDetalle = { navController.navigate("application_detail/${p.oportunidad_id}") },
@@ -455,7 +480,7 @@ fun InjuvApp(
                                 navController.navigate("settings")
                             },
                             onToggleMenu = onToggleMenu,
-                            onVoluntariados = { navController.goTo("mis_voluntariados") },
+                            onVoluntariados = if (isOrgMode) null else ({ navController.goTo("mis_voluntariados") }),
                             onEditProfile = {
                                 menuOpen = false
                                 navController.navigate("edit_profile")
@@ -513,28 +538,6 @@ fun InjuvApp(
                             desactivadas = !notifPrefs.activas,
                         )
                     }
-                    composable("org") {
-                        OrganizationScreen(
-                            org = orgProfile,
-                            onEdit = { navController.navigate("edit_org") },
-                            canManage = esSuperTutor,
-                            memberCount = org.integrantes.size,
-                            tutorDe = tutorias.map { it.id }.toSet(),
-                            onShowAlert = onShowAlert,
-                            onToggleMenu = onToggleMenu,
-                            oportunidades = orgOportunidades,
-                            encargados = org.encargados,
-                            loadError = org.error,
-                            onAssignTutor = { id ->
-                                menuOpen = false
-                                navController.navigate("assign_tutor/$id")
-                            },
-                            onViewAttendance = { id ->
-                                menuOpen = false
-                                navController.navigate("org_attendance/$id")
-                            },
-                        )
-                    }
                     composable(
                         "org_attendance/{programId}",
                         arguments = listOf(navArgument("programId") { type = NavType.IntType }),
@@ -569,26 +572,6 @@ fun InjuvApp(
                                 org.actualizarEncargados(programId, guardados)
                                 orgVersion++
                                 navController.popBackStack()
-                            },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable("edit_org") {
-                        EditOrgScreen(
-                            org = orgProfile,
-                            onSave = { updated ->
-                                scope.launch {
-                                    runCatching {
-                                        val actual = org.detalle ?: ApiClient.call { miOrganizacion() }
-                                        ApiClient.call { actualizarOrganizacion(actual.conCambios(updated)) }
-                                    }
-                                        .onSuccess {
-                                            org.detalle = it
-                                            SessionManager.refrescar()
-                                            navController.popBackStack()
-                                        }
-                                        .onFailure(::avisar)
-                                }
                             },
                             onBack = { navController.popBackStack() },
                         )
@@ -679,6 +662,13 @@ fun InjuvApp(
                             programTitle = tituloForo(programId, postulaciones, tutorPrograms, foros),
                             canal = "anuncios",
                             canWrite = puedePasarLista(programId),
+                            onLeido = {
+                                lecturaForo++
+                                foros = foros.map { if (it.oportunidad_id == programId) it.copy(no_leidos = 0) else it }
+                                notificaciones = notificaciones.map {
+                                    if (it.tipo == "anuncio_foro" && it.oportunidadId == programId) it.copy(leida = true) else it
+                                }
+                            },
                             onBack = { navController.popBackStack() },
                         )
                     }
@@ -732,10 +722,10 @@ fun InjuvApp(
                         )
                     }
                     composable("academy") {
-                        AcademyScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)
+                        AcademyScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu, onDocumentosMostrados = ::registrarDocumentos)
                     }
                     composable("academy/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { entry ->
-                        AcademyScreen(onShowAlert, onToggleMenu, entry.arguments!!.getInt("id"), onBack = { navController.popBackStack() })
+                        AcademyScreen(onShowAlert, onToggleMenu, entry.arguments!!.getInt("id"), onBack = { navController.popBackStack() }, onDocumentosMostrados = ::registrarDocumentos)
                     }
                     composable("library") {
                         LibraryScreen(onShowAlert = onShowAlert, onToggleMenu = onToggleMenu)
@@ -812,6 +802,7 @@ private fun BottomBar(
     isTutor: Boolean,
     isOrg: Boolean,
     isAdmin: Boolean = false,
+    pendientes: Int,
     onNavigate: (String) -> Unit,
 ) {
     val T = LocalAppColors.current
@@ -835,7 +826,7 @@ private fun BottomBar(
         ) {
             BottomNavItem.values()
                 .filter { it != BottomNavItem.Tutor || isTutor }
-                .filter { it != BottomNavItem.Org || isOrg }
+                .filter { it != BottomNavItem.Voluntariados || !isOrg }
                 .filter { it != BottomNavItem.Applications || (!isOrg && !isAdmin) }
                 .forEach { item ->
                     val isActive = item.route == currentRoute || (item == BottomNavItem.Tutor && currentRoute == "tutor_home")
@@ -852,11 +843,14 @@ private fun BottomBar(
                         Box(
                             modifier = Modifier
                                 .size(width = 54.dp, height = 30.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(if (isActive) T.coral.copy(alpha = 0.14f) else Color.Transparent),
+                                .background(if (isActive) T.coral.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(50)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            bottomNavIcon(item = item, active = isActive, tint = tint)
+                            if (item == BottomNavItem.Voluntariados && pendientes > 0) {
+                                BadgedBox(badge = { Badge { Text(if (pendientes > 99) "99+" else "$pendientes") } }) {
+                                    bottomNavIcon(item = item, active = isActive, tint = tint)
+                                }
+                            } else bottomNavIcon(item = item, active = isActive, tint = tint)
                         }
                         Spacer(Modifier.height(3.dp))
                         Text(
@@ -927,6 +921,7 @@ private fun ForoRoute(
     programTitle: String,
     canal: String,
     canWrite: Boolean,
+    onLeido: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -941,6 +936,7 @@ private fun ForoRoute(
             runCatching { ApiClient.call { foroMensajes(programId, canal) } }
                 .onSuccess {
                     mensajes = it
+                    onLeido()
                     errorCarga = null
                 }
                 .onFailure {
