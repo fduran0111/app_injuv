@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import com.injuv.voluntariado.components.EstadoPostulacionChip
 import com.injuv.voluntariado.components.SubHeader
 import com.injuv.voluntariado.data.api.ApiClient
 import com.injuv.voluntariado.data.api.PostulacionUsuario
+import com.injuv.voluntariado.data.api.SessionManager
 import com.injuv.voluntariado.ui.theme.Bricolage
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.LocalAppColors
@@ -71,6 +73,10 @@ fun VoluntariadoPanelScreen(
 ) {
     val T = LocalAppColors.current
     var retirando by remember { mutableStateOf(false) }
+    var declinando by remember { mutableStateOf(false) }
+    val usuario by SessionManager.user.collectAsState()
+    // Las cuentas de organización ven su historial en solo lectura: no pueden actuar sobre él.
+    val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
     // Seleccionado, vigente y con participación aceptada: habilita foro y material.
     val vigente = p.estado == "Seleccionado" && !p.voluntariado_terminado &&
         !p.rechazo_participacion && p.estado_confirmacion != "No confirmado"
@@ -134,11 +140,11 @@ fun VoluntariadoPanelScreen(
                 }
             }
 
-            if (p.estado_confirmacion == "Pendiente" && p.estado == "Seleccionado" && !p.voluntariado_terminado) {
+            if (esVoluntario && p.estado_confirmacion == "Pendiente" && p.estado == "Seleccionado" && !p.voluntariado_terminado) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     BotonPrimario("Confirmar participación", onClick = { onConfirmar(true) }, alto = 44.dp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onConfirmar(false) }) {
+                    TextButton(onClick = { declinando = true }) {
                         Text("No puedo", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = T.textMuted)
                     }
                 }
@@ -190,7 +196,7 @@ fun VoluntariadoPanelScreen(
                     onClick = onDescargarCertificado,
                 )
             }
-            if (enProceso) {
+            if (enProceso && esVoluntario) {
                 Spacer(Modifier.height(10.dp))
                 AccionCard(
                     icon = Icons.Filled.ExitToApp,
@@ -207,11 +213,22 @@ fun VoluntariadoPanelScreen(
         AlertDialog(
             onDismissRequest = { retirando = false },
             title = { Text("¿Retirar tu postulación?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
-            text = { Text("Dejarás de participar en el proceso de \"${p.oportunidad_titulo}\". Esta acción no se puede deshacer.", fontFamily = InstrumentSans) },
+            text = { Text("Dejarás de participar en el proceso de \"${p.oportunidad_titulo}\". Retirarse es definitivo: no podrás volver a postular a este voluntariado.", fontFamily = InstrumentSans) },
             confirmButton = {
                 TextButton(onClick = { retirando = false; onRetirar() }) { Text("Retirar", color = T.coral) }
             },
             dismissButton = { TextButton(onClick = { retirando = false }) { Text("Cancelar") } },
+        )
+    }
+    if (declinando) {
+        AlertDialog(
+            onDismissRequest = { declinando = false },
+            title = { Text("¿No podrás participar?", fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold) },
+            text = { Text("La organización dejará de contar contigo para \"${p.oportunidad_titulo}\". Esto es definitivo: no podrás volver a postular a este voluntariado.", fontFamily = InstrumentSans) },
+            confirmButton = {
+                TextButton(onClick = { declinando = false; onConfirmar(false) }) { Text("No puedo participar", color = T.coral) }
+            },
+            dismissButton = { TextButton(onClick = { declinando = false }) { Text("Cancelar") } },
         )
     }
 }

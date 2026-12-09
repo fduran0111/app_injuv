@@ -127,6 +127,8 @@ fun ProfileScreen(
     val soloLectura = usuario?.rol?.let { it != "user" } == true
     // Voluntariados terminados donde la ONG ya evaluó y falta la reseña del voluntario.
     val pendientesCalificar = if (soloLectura) emptyList() else todas.filter { it.pendienteCalificarOrg() }
+    // Las cuentas de organización no evalúan voluntariados (403 del backend): historial solo lectura.
+    val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
     var eligiendoCalificar by remember { mutableStateOf(false) }
     var calificando by remember { mutableStateOf<PostulacionUsuario?>(null) }
 
@@ -216,7 +218,7 @@ fun ProfileScreen(
                     title = "Reseñas y Referencias",
                     icon = Icons.Filled.Star,
                     iconTint = T.yellow,
-                    trailing = if (pendientesCalificar.isNotEmpty()) {
+                    trailing = if (pendientesCalificar.isNotEmpty() && esVoluntario) {
                         {
                             Box(
                                 modifier = Modifier

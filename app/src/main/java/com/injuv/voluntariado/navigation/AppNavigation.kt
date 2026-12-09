@@ -678,7 +678,11 @@ fun InjuvApp(
                             programId = programId,
                             programTitle = tituloForo(programId, postulaciones, tutorPrograms, foros),
                             canal = "anuncios",
-                            canWrite = puedePasarLista(programId),
+                            // Misma regla que el backend (_es_staff): admin INJUV, dueño/co-admin
+                            // de la ONG (via tutorPrograms) o tutor asignado; es_tutor de /foros
+                            // cubre el caso de tutorías aún no cargadas.
+                            canWrite = usuario?.rol == "admin" || puedePasarLista(programId) ||
+                                foros.find { it.oportunidad_id == programId }?.es_tutor == true,
                             onBack = { navController.popBackStack() },
                         )
                     }
