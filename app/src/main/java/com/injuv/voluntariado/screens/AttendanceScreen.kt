@@ -35,6 +35,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +61,13 @@ import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
 
 /** Un voluntario de la lista: [id] es el de su postulación. */
-data class RosterEntry(val id: Int, val name: String)
+data class RosterEntry(
+    val id: Int,
+    val name: String,
+    /** Días presente / días con lista pasada en todo el voluntariado. */
+    val diasAsistidos: Int = 0,
+    val diasConLista: Int = 0,
+)
 
 @Composable
 fun AttendanceScreen(
@@ -73,8 +81,11 @@ fun AttendanceScreen(
     onBack: () -> Unit,
     readOnly: Boolean = false,
     saving: Boolean = false,
+    /** Rango elegible en el calendario (yyyy-MM-dd); null = sin límite por ese lado. */
     minDateKey: String? = null,
     maxDateKey: String? = null,
+    /** Si no hay fechas válidas (el voluntariado aún no comienza): aviso y guardado deshabilitado. */
+    periodNotice: String? = null,
 ) {
     val T = LocalAppColors.current
     val context = LocalContext.current
@@ -109,7 +120,7 @@ fun AttendanceScreen(
                         .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(50))
                         .border(1.5.dp, T.border2, RoundedCornerShape(50))
-                        .clickable(enabled = !saving) { showDatePicker = true }
+                        .clickable(enabled = !saving && periodNotice == null) { showDatePicker = true }
                         .padding(horizontal = 12.dp),
                 ) {
                     Icon(
@@ -129,7 +140,20 @@ fun AttendanceScreen(
             },
         )
 
-        if (initialPresent == null) {
+        if (periodNotice != null) {
+            Text(
+                periodNotice,
+                fontFamily = InstrumentSans,
+                fontSize = 13.sp,
+                color = T.textSecondary,
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(T.surface1)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        } else if (initialPresent == null) {
             Text("Sin lista guardada para esta fecha.", modifier = Modifier.padding(horizontal = 20.dp), color = T.textMuted)
         }
         Row(
@@ -194,13 +218,23 @@ fun AttendanceScreen(
                         )
                     }
                     Spacer(Modifier.size(12.dp))
-                    Text(
-                        name,
-                        fontFamily = InstrumentSans,
-                        fontSize = 14.sp,
-                        color = T.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            name,
+                            fontFamily = InstrumentSans,
+                            fontSize = 14.sp,
+                            color = T.textPrimary,
+                        )
+                        if (entry.diasConLista > 0) {
+                            Text(
+                                "Días asistidos: ${entry.diasAsistidos} de ${entry.diasConLista}",
+                                fontFamily = InstrumentSans,
+                                fontSize = 11.sp,
+                                color = T.textMuted,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
                     if (isPresent) {
                         Icon(Icons.Filled.CheckCircle, contentDescription = "Presente", tint = T.green, modifier = Modifier.size(22.dp))
                     } else {
@@ -232,7 +266,7 @@ fun AttendanceScreen(
             } else {
                 Button(
                     onClick = { onSave(dateKey, present) },
-                    enabled = !saving && roster.isNotEmpty(),
+                    enabled = !saving && roster.isNotEmpty() && periodNotice == null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
@@ -262,29 +296,31 @@ fun AttendanceScreen(
     }
 
     if (showDatePicker) {
-        val calendar = Calendar.getInstance().apply {
-            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateKey)?.let { time = it }
+        // Se crea una sola vez mientras está visible; al cerrarse (elegir o cancelar) se baja la marca.
+        DisposableEffect(Unit) {
+            val formato = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val calendar = Calendar.getInstance().apply { formato.parse(dateKey)?.let { time = it } }
+            val dialog = DatePickerDialog(
+                context,
+                { _, year, month, day ->
+                    val key = "%04d-%02d-%02d".format(year, month + 1, day)
+                    if (key == initialDateKey) {
+                        selectDate(key)
+                    } else {
+                        pendingDateKey = key
+                    }
+                },
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH),
+            )
+            // Sin días futuros ni fuera del período: el backend rechaza esas fechas (400).
+            minDateKey?.let { k -> formato.parse(k)?.let { dialog.datePicker.minDate = it.time } }
+            maxDateKey?.let { k -> formato.parse(k)?.let { dialog.datePicker.maxDate = it.time } }
+            dialog.setOnDismissListener { showDatePicker = false }
+            dialog.show()
+            onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
         }
-        DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                val key = "%04d-%02d-%02d".format(year, month + 1, day)
-                if (key == initialDateKey) {
-                    selectDate(key)
-                } else {
-                    pendingDateKey = key
-                }
-                showDatePicker = false
-            },
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH),
-        ).apply {
-            // Solo días del período del voluntariado, no futuros (igual que el backend).
-            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            minDateKey?.let { k -> fmt.parse(k)?.let { datePicker.minDate = it.time } }
-            maxDateKey?.let { k -> fmt.parse(k)?.let { datePicker.maxDate = it.time } }
-        }.show()
     }
 
     pendingDateKey?.let { key ->

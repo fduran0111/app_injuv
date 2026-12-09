@@ -108,10 +108,6 @@ fun ApplicationDetailScreen(oportunidadId: Int, onBack: () -> Unit, onOpenOrg: (
     }
 }
 
-/** El usuario retiró su postulación o declinó participar: retirarse es definitivo (no puede repostular). */
-private fun MiPostulacion.retirada() =
-    estado == "Declinada por usuario" || (estado == "Seleccionado" && estado_confirmacion == "No confirmado")
-
 @Composable
 private fun DetalleOportunidad(
     opportunity: Oportunidad,
@@ -130,6 +126,10 @@ private fun DetalleOportunidad(
     var miPostulacion by remember(opportunity.id) {
         mutableStateOf<MiPostulacion?>(opportunity.mi_postulacion)
     }
+    // Retirarse o declinar es definitivo: el backend responde 409 si se intenta volver a postular.
+    val seRetiro = miPostulacion?.let {
+        it.estado == "Declinada por usuario" || (it.estado == "Seleccionado" && it.estado_confirmacion == "No confirmado")
+    } == true
 
     fun enviarPostulacion(respuestas: Map<String, String> = emptyMap()) {
         postulando = true
@@ -320,8 +320,7 @@ private fun DetalleOportunidad(
             Box(Modifier.fillMaxWidth().height(1.dp).background(T.border1))
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 when {
-                    miPostulacion?.retirada() == true ->
-                        AvisoSinPostular("Te retiraste de este voluntariado. Retirarse es definitivo: no puedes volver a postular.")
+                    seRetiro -> AvisoSinPostular("Ya te retiraste de este voluntariado y no puedes volver a postular.")
                     miPostulacion != null -> Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

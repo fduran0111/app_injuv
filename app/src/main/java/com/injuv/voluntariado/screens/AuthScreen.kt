@@ -7,6 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,7 +64,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,16 +120,12 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
     var showPassword by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // Aviso informativo (p. ej. sesión expirada por cambio de contraseña en otro dispositivo).
-    var aviso by remember { mutableStateOf<String?>(null) }
+    // Motivo por el que el servidor cerró la sesión (contraseña cambiada, token vencido…).
+    val motivoCierre by SessionManager.motivoCierre.collectAsState()
     val uriHandler = LocalUriHandler.current
-    val expirada by SessionManager.expirada.collectAsState()
-    LaunchedEffect(expirada) {
-        if (expirada) {
-            aviso = "Tu sesión expiró. Ingresa nuevamente"
-            isLogin = true
-            SessionManager.consumirExpirada()
-        }
+    // Si la sesión se cerró, el aviso solo se ve en la pestaña de login.
+    LaunchedEffect(motivoCierre) {
+        if (motivoCierre != null) isLogin = true
     }
 
     // Campos sobre vidrio oscuro: siempre claros, sin importar el tema de la app.
@@ -206,7 +204,14 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
                 .padding(horizontal = 20.dp),
         ) {
             LogoInjuv(Modifier.padding(top = 14.dp).height(30.dp), blanco = true)
-            Spacer(Modifier.height(if (isLogin) 150.dp else 36.dp))
+            val aviso = motivoCierre
+            if (aviso != null && isLogin) {
+                Spacer(Modifier.height(20.dp))
+                AvisoSesionCerrada(aviso, onCerrar = SessionManager::limpiarMotivoCierre)
+                Spacer(Modifier.height(64.dp))
+            } else {
+                Spacer(Modifier.height(if (isLogin) 150.dp else 36.dp))
+            }
 
             LineaSube(if (isLogin) "Bienvenido/a" else "Súmate a la red", Color.White, retraso = 0, clave = isLogin)
             LineaSube(if (isLogin) "de vuelta" else "de voluntariado", Color(0xFFF2A93B), retraso = 110, clave = isLogin)
@@ -380,10 +385,6 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
                 }
             }
 
-            if (aviso != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(aviso!!, fontFamily = InstrumentSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Color(0xFFF2A93B))
-            }
             if (error != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(error!!, fontFamily = InstrumentSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Color(0xFFFF9EA1))
@@ -576,6 +577,34 @@ private fun LineaSube(texto: String, color: Color, retraso: Int, clave: Any) {
 }
 
 /** Pestaña del selector Iniciar sesión / Crear cuenta sobre el vidrio. */
+/** Aviso sobre el vidrio del login: explica por qué hay que volver a entrar. */
+@Composable
+private fun AvisoSesionCerrada(texto: String, onCerrar: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0F1B2D).copy(alpha = 0.72f))
+            .border(1.dp, Color(0xFFF2A93B).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFF2A93B), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            texto,
+            fontFamily = InstrumentSans,
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            color = Color.White,
+            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+        )
+        IconButton(onClick = onCerrar) {
+            Icon(Icons.Outlined.Close, contentDescription = "Cerrar aviso", tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
 @Composable
 private fun PestanaVidrio(texto: String, activa: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(

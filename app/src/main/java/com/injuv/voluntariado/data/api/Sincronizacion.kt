@@ -58,7 +58,7 @@ suspend fun guardarAsistenciaDia(oportunidadId: Int, fecha: String, roster: List
 
 /**
  * Guarda en el backend los datos de la cuenta (nombre, correo, teléfono, ubicación y foto).
- * La privacidad es solo local del teléfono.
+ * La privacidad es solo local del teléfono. Si cambia el correo, el backend exige la contraseña actual.
  */
 suspend fun guardarPerfil(
     context: Context,

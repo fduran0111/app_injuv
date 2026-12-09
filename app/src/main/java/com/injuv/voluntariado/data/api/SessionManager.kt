@@ -22,13 +22,13 @@ object SessionManager {
     private val _user = MutableStateFlow<Usuario?>(null)
     val user: StateFlow<Usuario?> = _user.asStateFlow()
 
-    /** true una vez tras una expiración por 401, para que el login muestre el aviso. */
-    private val _expirada = MutableStateFlow(false)
-    val expirada: StateFlow<Boolean> = _expirada.asStateFlow()
-
     @Volatile
     var token: String? = null
         private set
+
+    private val _motivoCierre = MutableStateFlow<String?>(null)
+    /** Por qué el servidor cerró la sesión (401); el login lo muestra hasta volver a entrar. */
+    val motivoCierre: StateFlow<String?> = _motivoCierre.asStateFlow()
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
@@ -41,6 +41,7 @@ object SessionManager {
     }
 
     fun guardar(respuesta: TokenResponse) {
+        _motivoCierre.value = null
         token = respuesta.access_token
         prefs.edit().putString(KEY_TOKEN, respuesta.access_token).apply()
         actualizarUsuario(respuesta.user)
@@ -63,15 +64,16 @@ object SessionManager {
         prefs.edit().clear().apply()
     }
 
-    internal fun onSessionExpired() {
-        // Solo se avisa si había sesión: sin token no hay nada que haya "expirado".
-        if (token != null) _expirada.value = true
+    /** Un 401 con token cerró la sesión; [mensaje] es el "detail" del servidor, si vino. */
+    internal fun onSessionExpired(mensaje: String?) {
+        // Solo la primera respuesta 401 decide el motivo (varias llamadas pueden fallar a la vez).
+        if (token == null) return
+        _motivoCierre.value = mensaje?.takeIf { it.isNotBlank() } ?: "Tu sesión expiró. Vuelve a iniciar sesión."
         cerrarSesion()
     }
 
-    /** La pantalla de login consume el aviso una vez mostrado. */
-    fun consumirExpirada() {
-        _expirada.value = false
+    fun limpiarMotivoCierre() {
+        _motivoCierre.value = null
     }
 
     // ---------- Recordatorios de calificación ya mostrados ----------
