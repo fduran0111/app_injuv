@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +53,7 @@ fun TutorDashboardScreen(
     presentToday: Int,
     onAttendance: () -> Unit,
     onOpenForum: () -> Unit,
+    onMaterial: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -135,6 +137,14 @@ IconButton(onClick = onOpenSettings) {
                 title = "Foro de anuncios",
                 subtitle = "Enviar anuncios a tus voluntarios",
                 onClick = onOpenForum,
+            )
+            Spacer(Modifier.height(10.dp))
+            TutorActionCard(
+                icon = Icons.Filled.School,
+                iconTint = T.blue,
+                title = "Academia",
+                subtitle = "Material de aprendizaje del voluntariado",
+                onClick = onMaterial,
             )
         }
     }

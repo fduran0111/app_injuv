@@ -234,19 +234,12 @@ fun ProfileScreen(
             }
         }
 
-<<<<<<< HEAD
-        if (onVoluntariados != null) item {
-            TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text("Ver mis voluntariados")
-                Icon(Icons.Filled.ChevronRight, contentDescription = null)
-=======
-        if (!esAdmin) {
+        if (!esAdmin && onVoluntariados != null) {
             item {
                 TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text("Ver mis voluntariados")
                     Icon(Icons.Filled.ChevronRight, contentDescription = null)
                 }
->>>>>>> origin
             }
         }
 

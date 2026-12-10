@@ -614,6 +614,7 @@ fun InjuvApp(
                             presentToday = presentesHoy.datos ?: 0,
                             onAttendance = { navController.navigate("attendance/${program.id}") },
                             onOpenForum = { navController.navigate("forum/${program.id}") },
+                            onMaterial = { navController.navigate("academy/${program.id}") },
                             onBack = { navController.popBackStack() },
                             onOpenSettings = { navController.navigate("settings") },
                         )
@@ -661,8 +662,11 @@ fun InjuvApp(
                             programId = programId,
                             programTitle = tituloForo(programId, postulaciones, tutorPrograms, foros),
                             canal = "anuncios",
-<<<<<<< HEAD
-                            canWrite = puedePasarLista(programId),
+                            // Misma regla que el backend (_es_staff): admin INJUV, dueño/co-admin
+                            // de la ONG (via tutorPrograms) o tutor asignado; es_tutor de /foros
+                            // cubre el caso de tutorías aún no cargadas.
+                            canWrite = usuario?.rol == "admin" || puedePasarLista(programId) ||
+                                foros.find { it.oportunidad_id == programId }?.es_tutor == true,
                             onLeido = {
                                 lecturaForo++
                                 foros = foros.map { if (it.oportunidad_id == programId) it.copy(no_leidos = 0) else it }
@@ -670,13 +674,6 @@ fun InjuvApp(
                                     if (it.tipo == "anuncio_foro" && it.oportunidadId == programId) it.copy(leida = true) else it
                                 }
                             },
-=======
-                            // Misma regla que el backend (_es_staff): admin INJUV, dueño/co-admin
-                            // de la ONG (via tutorPrograms) o tutor asignado; es_tutor de /foros
-                            // cubre el caso de tutorías aún no cargadas.
-                            canWrite = usuario?.rol == "admin" || puedePasarLista(programId) ||
-                                foros.find { it.oportunidad_id == programId }?.es_tutor == true,
->>>>>>> origin
                             onBack = { navController.popBackStack() },
                         )
                     }
