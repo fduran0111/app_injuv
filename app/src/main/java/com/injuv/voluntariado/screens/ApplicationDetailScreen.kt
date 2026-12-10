@@ -141,6 +141,12 @@ private fun DetalleOportunidad(
                 postulada = true
                 onPostulado()
             } catch (e: ApiException) {
+                if (e.code == 409) {
+                    // Ya existe una postulación (vigente o retirada): refrescar para
+                    // mostrar su estado real en lugar de solo el error.
+                    runCatching { ApiClient.call { oportunidad(opportunity.id) }.mi_postulacion }
+                        .getOrNull()?.let { miPostulacion = it }
+                }
                 Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
             } finally {
                 postulando = false
@@ -177,7 +183,7 @@ private fun DetalleOportunidad(
         return
     }
 
-    val esVoluntario = usuario?.rol == "user"
+    val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -323,6 +329,7 @@ private fun DetalleOportunidad(
                         EstadoPostulacionChip(miPostulacion!!.estado)
                     }
                     opportunity.cerrada -> AvisoSinPostular("Esta convocatoria está cerrada y ya no recibe postulaciones.")
+                    usuario?.organizacion != null -> AvisoSinPostular("Las cuentas de organización no pueden postular a voluntariados.")
                     !esVoluntario -> AvisoSinPostular("Solo las cuentas de voluntario pueden postular.")
                     else -> BotonPrimario(
                         "Postular ahora",

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.em
 import androidx.core.view.WindowCompat
@@ -82,6 +83,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.injuv.voluntariado.BuildConfig
 import com.injuv.voluntariado.R
 import com.injuv.voluntariado.data.api.ApiClient
 import com.injuv.voluntariado.data.api.ApiException
@@ -120,6 +122,11 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
     var error by remember { mutableStateOf<String?>(null) }
     // Motivo por el que el servidor cerró la sesión (contraseña cambiada, token vencido…).
     val motivoCierre by SessionManager.motivoCierre.collectAsState()
+    val uriHandler = LocalUriHandler.current
+    // Si la sesión se cerró, el aviso solo se ve en la pestaña de login.
+    LaunchedEffect(motivoCierre) {
+        if (motivoCierre != null) isLogin = true
+    }
 
     // Campos sobre vidrio oscuro: siempre claros, sin importar el tema de la app.
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -361,6 +368,21 @@ fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Un
                     shape = RoundedCornerShape(14.dp),
                     colors = fieldColors,
                 )
+            }
+
+            if (isLogin) {
+                TextButton(
+                    onClick = { uriHandler.openUri("${BuildConfig.WEB_BASE_URL}recuperar") },
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(
+                        "¿Olvidaste tu contraseña?",
+                        fontFamily = InstrumentSans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        color = Color(0xFF8DB9FF),
+                    )
+                }
             }
 
             if (error != null) {

@@ -68,12 +68,14 @@ suspend fun guardarPerfil(
     passwordActual: String? = null,
 ): Usuario {
     val (nombre, apellido) = separarNombre(despues.name.trim(), usuario)
+    val cambiaCorreo = !despues.email.trim().equals(usuario.email.trim(), ignoreCase = true)
     var actualizado = ApiClient.call {
         actualizarPerfil(
             PerfilUsuarioBody(
                 nombre = nombre,
                 apellido = apellido,
                 email = despues.email.trim(),
+                password_actual = if (cambiaCorreo) passwordActual else null,
                 telefono = despues.phone.trim().ifBlank { null },
                 region = despues.region.trim().ifBlank { null },
                 ciudad = despues.city.trim().ifBlank { null },
@@ -81,7 +83,6 @@ suspend fun guardarPerfil(
                 sexo = usuario.sexo.ifBlank { null },
                 fecha_nacimiento = usuario.fecha_nacimiento,
                 acerca_de = despues.about.trim().ifBlank { null },
-                password_actual = passwordActual?.ifBlank { null },
             ),
         )
     }

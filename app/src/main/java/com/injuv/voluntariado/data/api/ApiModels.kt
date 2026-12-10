@@ -108,6 +108,8 @@ data class Oportunidad(
     val encargados_ids: List<Int> = emptyList(),
     /** Solo viene en GET /oportunidades/{id} cuando hay sesión. */
     val mi_postulacion: MiPostulacion? = null,
+    /** Solo viene en GET /oportunidades/mias: si la cuenta puede gestionar ese voluntariado. */
+    val puede_gestionar: Boolean? = null,
 ) {
     val ubicacion: String get() = listOf(comuna, region).filter { it.isNotBlank() }.joinToString(", ").ifBlank { "Chile" }
     val cerrada: Boolean get() = estado == "cerrada"
@@ -260,6 +262,8 @@ data class PerfilUsuarioBody(
     val nombre: String,
     val apellido: String,
     val email: String,
+    // Solo se envía (y se exige en el backend) cuando el correo cambia.
+    val password_actual: String? = null,
     val telefono: String?,
     val region: String?,
     val ciudad: String?,
@@ -267,8 +271,6 @@ data class PerfilUsuarioBody(
     val sexo: String?,
     val fecha_nacimiento: String?,
     val acerca_de: String? = null,
-    /** Obligatoria cuando cambia el correo. */
-    val password_actual: String? = null,
 )
 
 /**
