@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.injuv.voluntariado.BuildConfig
 import com.injuv.voluntariado.components.EstadoCarga
 import com.injuv.voluntariado.components.EstadoPostulacionChip
 import com.injuv.voluntariado.components.MenuIconButton
@@ -129,6 +132,9 @@ fun ProfileScreen(
     val pendientesCalificar = if (soloLectura) emptyList() else todas.filter { it.pendienteCalificarOrg() }
     // Las cuentas de organización no evalúan voluntariados (403 del backend): historial solo lectura.
     val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
+    // Admin INJUV: perfil básico; la gestión se hace en la plataforma web.
+    val esAdmin = usuario?.rol == "admin"
+    val uriHandler = LocalUriHandler.current
     var eligiendoCalificar by remember { mutableStateOf(false) }
     var calificando by remember { mutableStateOf<PostulacionUsuario?>(null) }
 
@@ -151,12 +157,13 @@ fun ProfileScreen(
                         size = 70.dp,
                     )
                 },
-                rol = "Voluntario/a",
+                rol = if (esAdmin) "Administración INJUV" else "Voluntario/a",
+                tonoRol = if (esAdmin) Tono.Violeta else Tono.Azul,
                 detalle = listOfNotNull(
                     anioDe(u?.created_at).ifBlank { null }?.let { "En la red desde $it" },
-                    "${formatearHoras(u?.horas_voluntariado ?: 0.0)} horas de voluntariado",
+                    if (!esAdmin) "${formatearHoras(u?.horas_voluntariado ?: 0.0)} horas de voluntariado" else null,
                     if (profile.privacy.age && profile.age.isNotBlank()) "${profile.age} años" else null,
-                ).joinToString(" · "),
+                ).joinToString(" · ").ifBlank { null },
                 debajoRol = {
                     // Insignia de la organización a la que pertenece (si es admin o miembro de una)
                     u?.organizacion?.let { org ->
@@ -168,7 +175,7 @@ fun ProfileScreen(
                         )
                     }
                 },
-                datos = listOf(
+                datos = if (esAdmin) emptyList() else listOf(
                     DatoPerfil("${enCurso.size}", "En curso"),
                     DatoPerfil("${postuladas.size}", "Postuladas"),
                     DatoPerfil("${terminadas.size}", "Terminadas"),
@@ -177,6 +184,29 @@ fun ProfileScreen(
                 iconoAccion = Icons.Filled.Edit,
                 onAccion = onEditProfile,
             )
+        }
+
+        if (esAdmin) {
+            item {
+                ProfileInfoCard(
+                    title = "Plataforma web",
+                    icon = Icons.Filled.Language,
+                ) {
+                    Text(
+                        "La administración de INJUV se gestiona desde la plataforma web.",
+                        fontFamily = InstrumentSans,
+                        fontSize = 13.sp,
+                        color = T.textSecondary,
+                    )
+                    BotonPrimario(
+                        texto = "Abrir plataforma web",
+                        icono = Icons.Filled.Language,
+                        onClick = { uriHandler.openUri(BuildConfig.WEB_BASE_URL) },
+                        modifier = Modifier.fillMaxWidth(),
+                        alto = 44.dp,
+                    )
+                }
+            }
         }
 
         val locationText = listOf(profile.commune, profile.city, profile.region)
@@ -204,14 +234,16 @@ fun ProfileScreen(
             }
         }
 
-        item {
-            TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text("Ver mis voluntariados")
-                Icon(Icons.Filled.ChevronRight, contentDescription = null)
+        if (!esAdmin) {
+            item {
+                TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("Ver mis voluntariados")
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null)
+                }
             }
         }
 
-        if (profile.privacy.reviews) {
+        if (!esAdmin && profile.privacy.reviews) {
             val resenas = todas.filter { it.resena_org_publica && (it.resena_org.isNotBlank() || it.calificacion_org != null) }
             item {
                 ProfileInfoCard(
