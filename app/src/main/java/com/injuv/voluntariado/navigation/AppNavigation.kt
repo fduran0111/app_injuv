@@ -310,6 +310,8 @@ fun InjuvApp(
                     currentRoute = currentBaseRoute,
                     isTutor = isTutorMode,
                     isOrg = isOrgMode,
+                    // La pestaña ONG es gestión: solo dueña de la organización y co-admins.
+                    isOrgAdmin = esSuperTutor,
                     isAdmin = usuario?.rol == "admin",
                     onNavigate = { route ->
                         menuOpen = false
@@ -631,6 +633,7 @@ fun InjuvApp(
                             presentToday = presentesHoy.datos ?: 0,
                             onAttendance = { navController.navigate("attendance/${program.id}") },
                             onOpenForum = { navController.navigate("forum/${program.id}") },
+                            onMaterial = { navController.navigate("academy/${program.id}") },
                             onBack = { navController.popBackStack() },
                             onOpenSettings = { navController.navigate("settings") },
                         )
@@ -815,6 +818,7 @@ private fun BottomBar(
     currentRoute: String,
     isTutor: Boolean,
     isOrg: Boolean,
+    isOrgAdmin: Boolean = false,
     isAdmin: Boolean = false,
     onNavigate: (String) -> Unit,
 ) {
@@ -839,7 +843,7 @@ private fun BottomBar(
         ) {
             BottomNavItem.values()
                 .filter { it != BottomNavItem.Tutor || isTutor }
-                .filter { it != BottomNavItem.Org || isOrg }
+                .filter { it != BottomNavItem.Org || isOrgAdmin }
                 .filter { it != BottomNavItem.Applications || (!isOrg && !isAdmin) }
                 .forEach { item ->
                     val isActive = item.route == currentRoute || (item == BottomNavItem.Tutor && currentRoute == "tutor_home")
