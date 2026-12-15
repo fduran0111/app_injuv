@@ -40,7 +40,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import com.injuv.voluntariado.components.ImagenTarjeta
 import com.injuv.voluntariado.R
 import com.injuv.voluntariado.components.AppScreenHeader
 import com.injuv.voluntariado.components.BarraBicolor
@@ -106,7 +106,7 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(22.dp))
                     .background(Color(0xFF0F1B2D)),
             ) {
-                AsyncImage(
+                ImagenTarjeta(
                     model = foto?.let { ApiClient.fotoPortada(it.archivo) } ?: R.drawable.foto_acceso,
                     contentDescription = foto?.alt ?: "Voluntariado juvenil INJUV",
                     contentScale = ContentScale.Crop,
@@ -182,7 +182,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(areas) { area ->
+                    items(areas, key = { it }, contentType = { "area" }) { area ->
                         BloqueArea(
                             area,
                             tamanoNombre = 16.sp,
@@ -212,7 +212,7 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(lista, key = { it.id }) { op ->
+                        items(lista, key = { it.id }, contentType = { "oportunidad" }) { op ->
                             TarjetaOportunidad(op, onClick = { onOpenDetail(op.id) }, modifier = Modifier.width(292.dp), compacta = true)
                         }
                     }
@@ -236,7 +236,7 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(lista, key = { it.id }) { news ->
+                        items(lista, key = { it.id }, contentType = { "noticia" }) { news ->
                             TarjetaNoticia(news, onClick = { onOpenNewsDetail(news.id) }, modifier = Modifier.width(272.dp))
                         }
                     }

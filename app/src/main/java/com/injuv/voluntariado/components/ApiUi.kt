@@ -47,11 +47,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size
+import coil.size.SizeResolver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import com.injuv.voluntariado.data.api.ApiClient
 import com.injuv.voluntariado.data.api.ApiException
 import com.injuv.voluntariado.data.api.Oportunidad
@@ -229,6 +237,26 @@ fun descargarArchivo(context: Context, url: String, nombreArchivo: String) {
     }
 }
 
+@Composable
+internal fun ImagenTarjeta(
+    model: Any,
+    contentDescription: String,
+    modifier: Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val context = LocalContext.current
+    // Coil espera la medida en píxeles sin recomponer la tarjeta al terminar el layout.
+    val dimensiones = remember { MutableStateFlow(IntSize.Zero) }
+    val request = remember(context, model, dimensiones) {
+        val resolver = SizeResolver {
+            val (ancho, alto) = dimensiones.first { it.width > 0 && it.height > 0 }
+            Size(ancho, alto)
+        }
+        ImageRequest.Builder(context).data(model).size(resolver).build()
+    }
+    AsyncImage(request, contentDescription, modifier.onSizeChanged { dimensiones.value = it }, contentScale = contentScale)
+}
+
 /**
  * Imagen de una oportunidad: se usa la foto propia de la oportunidad si tiene; si no, el logo
  * de la organización; y si tampoco, un fondo con el ícono de voluntariado.
@@ -237,14 +265,14 @@ fun descargarArchivo(context: Context, url: String, nombreArchivo: String) {
 fun OportunidadImagen(oportunidad: Oportunidad, modifier: Modifier = Modifier, mostrarArea: Boolean = false) {
     BloqueArea(oportunidad.tipo_de_voluntariado, modifier = modifier, mostrarNombre = mostrarArea && !oportunidad.tiene_imagen && !oportunidad.organizacion_tiene_logo) {
         if (oportunidad.tiene_imagen) {
-            AsyncImage(
+            ImagenTarjeta(
                 model = ApiClient.imagenOportunidad(oportunidad.id),
                 contentDescription = oportunidad.titulo,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
             )
         } else if (oportunidad.organizacion_tiene_logo) {
-            AsyncImage(
+            ImagenTarjeta(
                 model = ApiClient.logoOrganizacion(oportunidad.organizacion_id),
                 contentDescription = oportunidad.organizacion_nombre,
                 contentScale = ContentScale.Fit,

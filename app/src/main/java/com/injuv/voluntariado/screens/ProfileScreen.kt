@@ -113,7 +113,7 @@ fun ProfileScreen(
     onShowAlert: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleMenu: () -> Unit,
-    onVoluntariados: () -> Unit,
+    onVoluntariados: (() -> Unit)?,
     onEditProfile: () -> Unit = {},
     profile: UserProfile = UserProfile(),
 ) {
@@ -234,7 +234,7 @@ fun ProfileScreen(
             }
         }
 
-        if (!esAdmin) {
+        if (!esAdmin && onVoluntariados != null) {
             item {
                 TextButton(onClick = onVoluntariados, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text("Ver mis voluntariados")

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import com.injuv.voluntariado.components.DocumentCard
 import com.injuv.voluntariado.components.descargarArchivo
 import com.injuv.voluntariado.components.rememberCarga
 import com.injuv.voluntariado.data.api.ApiClient
+import com.injuv.voluntariado.data.api.Documento
 
 /*
  * Academia (GET /academia/documentos): material de formación aprobado por INJUV, publicado
@@ -28,13 +30,16 @@ import com.injuv.voluntariado.data.api.ApiClient
  * definir con el equipo).
  */
 @Composable
-fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit, oportunidadId: Int? = null, onBack: (() -> Unit)? = null) {
+fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit, oportunidadId: Int? = null, onBack: (() -> Unit)? = null, onDocumentosMostrados: (List<Documento>) -> Unit = {}) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf("Todos") }
     val carga = rememberCarga(oportunidadId) { ApiClient.call { academia(oportunidadId = oportunidadId) } }
     val docs = carga.datos.orEmpty()
     val categorias = listOf("Todos") + docs.mapNotNull { it.categoria?.ifBlank { null } }.distinct().sorted().map(::capitalizar)
     val filtered = if (selected == "Todos") docs else docs.filter { capitalizar(it.categoria.orEmpty()) == selected }
+    LaunchedEffect(filtered) {
+        if (filtered.isNotEmpty()) onDocumentosMostrados(filtered)
+    }
     val filtros: (@Composable () -> Unit)? = if (categorias.size > 1) {
         { FilterChipsRow(options = categorias, selected = selected, onSelect = { selected = it }) }
     } else {
@@ -47,7 +52,7 @@ fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit, oportunidad
     ) {
         item {
             if (onBack != null) {
-                SubHeader(titulo = "Material del voluntariado", onBack = onBack)
+                SubHeader(titulo = "Academia", onBack = onBack)
                 if (filtros != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { filtros() }
             } else AppScreenHeader(
                 title = "Academia INJUV",

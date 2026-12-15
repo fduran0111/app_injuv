@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -49,6 +49,7 @@ import com.injuv.voluntariado.components.BotonPrimario
 import com.injuv.voluntariado.components.EstadoPostulacionChip
 import com.injuv.voluntariado.components.SubHeader
 import com.injuv.voluntariado.data.api.ApiClient
+import com.injuv.voluntariado.data.tienePanelActivo
 import com.injuv.voluntariado.data.api.PostulacionUsuario
 import com.injuv.voluntariado.data.api.SessionManager
 import com.injuv.voluntariado.ui.theme.Bricolage
@@ -63,6 +64,7 @@ import com.injuv.voluntariado.ui.theme.LocalAppColors
 fun VoluntariadoPanelScreen(
     p: PostulacionUsuario,
     noLeidos: Int,
+    documentosNuevos: Int,
     onForo: () -> Unit,
     onMaterial: () -> Unit,
     onDetalle: () -> Unit,
@@ -78,8 +80,7 @@ fun VoluntariadoPanelScreen(
     // Las cuentas de organización ven su historial en solo lectura: no pueden actuar sobre él.
     val esVoluntario = usuario?.rol == "user" && usuario?.organizacion == null
     // Seleccionado, vigente y con participación aceptada: habilita foro y material.
-    val vigente = p.estado == "Seleccionado" && !p.voluntariado_terminado &&
-        !p.rechazo_participacion && p.estado_confirmacion != "No confirmado"
+    val vigente = p.tienePanelActivo
     val enProceso = p.estado in listOf("Pendiente de revisión", "Pre-seleccionado", "Etapa de entrevista", "En lista de espera") &&
         !p.voluntariado_terminado
 
@@ -171,10 +172,11 @@ fun VoluntariadoPanelScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 AccionCard(
-                    icon = Icons.Filled.MenuBook,
-                    iconTint = T.blue,
-                    title = "Material del voluntariado",
-                    subtitle = "Documentos y cápsulas de formación",
+                    icon = Icons.Filled.School,
+                    iconTint = T.green,
+                    title = "Academia",
+                    badge = documentosNuevos,
+                    subtitle = "Guías, plantillas y videos",
                     onClick = onMaterial,
                 )
                 Spacer(Modifier.height(10.dp))

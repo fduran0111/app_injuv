@@ -7,9 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,8 +55,8 @@ import com.injuv.voluntariado.components.Avatar
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.injuv.voluntariado.components.Cargando
@@ -99,14 +96,6 @@ fun ForumScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val fijado = messages.lastOrNull { it.fijado }
-
-    // Insets del teclado: el Scaffold ya aplica navigationBars abajo, así que solo se
-    // necesita el excedente del teclado sobre la nav bar (ime - navBars). Cuando el
-    // teclado está cerrado el excedente es 0 y queda solo el inset de navegación.
-    val density = LocalDensity.current
-    val tecladoExtraPx = (WindowInsets.ime.getBottom(density) - WindowInsets.navigationBars.getBottom(density))
-        .coerceAtLeast(0)
-    val tecladoExtra = with(density) { tecladoExtraPx.toDp() }
 
     // Auto-scroll inteligente: el estado se reinicia si cambia el foro (primer mensaje distinto).
     val primeraClave = messages.firstOrNull()?.id ?: -1
@@ -150,8 +139,7 @@ fun ForumScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(T.bgBase)
-            .padding(bottom = tecladoExtra),
+            .background(T.bgBase),
     ) {
         SubHeader(
             titulo = headerTitle,
@@ -161,10 +149,11 @@ fun ForumScreen(
 
         // Mensaje fijado por el tutor: visible arriba del chat; al tocarlo baja hasta el mensaje.
         if (fijado != null) {
+            val sobreAmbar = if (T.isDark) T.onInk else T.ink
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(coloresTono(Tono.Ambar, T).fondo)
+                    .background(T.ambar)
                     .clickable {
                         val i = messages.indexOfFirst { it.id == fijado.id }
                         if (i >= 0) scope.launch { listState.animateScrollToItem(i) }
@@ -172,22 +161,25 @@ fun ForumScreen(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.PushPin, contentDescription = null, tint = coloresTono(Tono.Ambar, T).texto, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.PushPin, contentDescription = null, tint = sobreAmbar, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Mensaje fijado",
                         fontFamily = InstrumentSans,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = coloresTono(Tono.Ambar, T).texto,
+                        fontSize = 14.sp,
+                        color = sobreAmbar,
                     )
                     Text(
                         "${fijado.author} · ${fijado.text}",
                         fontFamily = InstrumentSans,
-                        fontSize = 12.sp,
-                        color = T.textSecondary,
-                        maxLines = 1,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        color = sobreAmbar,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -229,7 +221,7 @@ fun ForumScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(messages) { message ->
+                    items(messages, key = { it.id }, contentType = { "mensaje" }) { message ->
                         Row(verticalAlignment = Alignment.Top) {
                             Avatar(message.author, size = 36.dp)
                             Spacer(Modifier.width(10.dp))
@@ -237,10 +229,10 @@ fun ForumScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
-                                    .background(T.card)
+                                    .background(if (message.fijado) coloresTono(Tono.Ambar, T).fondo else T.card)
                                     .border(
                                         1.dp,
-                                        if (message.fijado) T.ambar.copy(alpha = 0.6f) else T.border1,
+                                        if (message.fijado) T.ambar else T.border1,
                                         RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp),
                                     )
                                     .then(
@@ -270,7 +262,7 @@ fun ForumScreen(
                                         Icon(
                                             Icons.Filled.PushPin,
                                             contentDescription = "Fijado",
-                                            tint = T.ambar,
+                                            tint = T.yellow,
                                             modifier = Modifier.size(13.dp),
                                         )
                                         Spacer(Modifier.width(4.dp))
@@ -287,7 +279,7 @@ fun ForumScreen(
                                     message.text,
                                     fontSize = 15.sp,
                                     lineHeight = 22.sp,
-                                    color = T.textSecondary,
+                                    color = if (message.fijado) T.textPrimary else T.textSecondary,
                                 )
                             }
                         }

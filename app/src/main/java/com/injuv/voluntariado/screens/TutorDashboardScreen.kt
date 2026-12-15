@@ -24,7 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -140,10 +140,10 @@ IconButton(onClick = onOpenSettings) {
             )
             Spacer(Modifier.height(10.dp))
             TutorActionCard(
-                icon = Icons.Filled.MenuBook,
+                icon = Icons.Filled.School,
                 iconTint = T.blue,
-                title = "Material del voluntariado",
-                subtitle = "Documentos y cápsulas de formación",
+                title = "Academia",
+                subtitle = "Material de aprendizaje del voluntariado",
                 onClick = onMaterial,
             )
         }
