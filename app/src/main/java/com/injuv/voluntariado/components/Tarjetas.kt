@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.injuv.voluntariado.data.api.ApiClient
 import com.injuv.voluntariado.data.api.Documento
 import com.injuv.voluntariado.data.api.Noticia
@@ -163,7 +162,7 @@ fun ImagenNoticia(news: Noticia, modifier: Modifier = Modifier) {
     val T = LocalAppColors.current
     Box(modifier = modifier.background(if (T.isDark) Color(0xFF16305C) else Color(0xFFE8F0FD))) {
         if (news.imagen != null) {
-            AsyncImage(
+            ImagenTarjeta(
                 model = ApiClient.imagenNoticia(news.imagen),
                 contentDescription = news.titulo,
                 contentScale = ContentScale.Crop,
@@ -375,4 +374,3 @@ fun DocumentCard(doc: Documento, onDescargar: () -> Unit, modifier: Modifier = M
     }
     TarjetaDocumento(doc, onDescargar = onDescargar, modifier = modifier, etiqueta = etiqueta)
 }
-

@@ -2,8 +2,12 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="injuv_session.xml" />
+        <exclude domain="sharedpref" path="injuv_accounts.xml" />
+        <exclude domain="sharedpref" path="injuv_prefs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="injuv_session.xml" />
+        <exclude domain="sharedpref" path="injuv_accounts.xml" />
+        <exclude domain="sharedpref" path="injuv_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

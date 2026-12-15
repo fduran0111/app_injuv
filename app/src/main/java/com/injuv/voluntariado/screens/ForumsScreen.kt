@@ -82,7 +82,7 @@ fun ForumsScreen(
             }
         }
 
-        items(forums) { channel ->
+        items(forums, key = { it.id }, contentType = { "foro" }) { channel ->
             Tarjeta(
                 onClick = { onOpenForum(channel.id) },
                 modifier = Modifier

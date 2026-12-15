@@ -33,23 +33,48 @@ object SessionManager {
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        token = prefs.getString(KEY_TOKEN, null)
-        _user.value = prefs.getString(KEY_USER, null)?.let {
-            runCatching { ApiClient.json.decodeFromString(Usuario.serializer(), it) }.getOrNull()
+        if (!prefs.contains(KEY_TOKEN) && !prefs.contains(KEY_USER)) return
+        try {
+            val jwt = CifradoSesion.descifrar(KEY_TOKEN, requireNotNull(prefs.getString(KEY_TOKEN, null)))
+            require(jwt.isNotBlank())
+            val json = CifradoSesion.descifrar(KEY_USER, requireNotNull(prefs.getString(KEY_USER, null)))
+            val usuario = ApiClient.json.decodeFromString(Usuario.serializer(), json)
+            token = jwt
+            _user.value = usuario
+        } catch (_: Exception) {
+            cerrarSesion()
         }
-        if (token == null) _user.value = null
     }
 
+    private fun cifrarUsuario(usuario: Usuario) =
+        CifradoSesion.cifrar(KEY_USER, ApiClient.json.encodeToString(Usuario.serializer(), usuario))
+
+    @Synchronized
     fun guardar(respuesta: TokenResponse) {
+        try {
+            prefs.edit()
+                .putString(KEY_TOKEN, CifradoSesion.cifrar(KEY_TOKEN, respuesta.access_token))
+                .putString(KEY_USER, cifrarUsuario(respuesta.user))
+                .apply()
+        } catch (_: Exception) {
+            cerrarSesion()
+            throw ApiException("No se pudo proteger la sesión en este dispositivo. Vuelve a intentarlo.")
+        }
         _motivoCierre.value = null
         token = respuesta.access_token
-        prefs.edit().putString(KEY_TOKEN, respuesta.access_token).apply()
-        actualizarUsuario(respuesta.user)
+        _user.value = respuesta.user
     }
 
+    @Synchronized
     fun actualizarUsuario(usuario: Usuario) {
+        if (token == null || usuario.id != _user.value?.id) return
+        try {
+            prefs.edit().putString(KEY_USER, cifrarUsuario(usuario)).apply()
+        } catch (_: Exception) {
+            cerrarSesion()
+            return
+        }
         _user.value = usuario
-        prefs.edit().putString(KEY_USER, ApiClient.json.encodeToString(Usuario.serializer(), usuario)).apply()
     }
 
     /** Refresca los datos del usuario desde la API (por si cambió su rol, horas, etc.). */
@@ -58,6 +83,7 @@ object SessionManager {
         runCatching { ApiClient.call { me() } }.onSuccess { actualizarUsuario(it) }
     }
 
+    @Synchronized
     fun cerrarSesion() {
         token = null
         _user.value = null

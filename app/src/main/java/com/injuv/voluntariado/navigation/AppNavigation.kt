@@ -39,7 +39,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
@@ -122,6 +126,7 @@ import com.injuv.voluntariado.screens.computeAgeYears
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val screensWithBottomNav = setOf(
@@ -243,35 +248,38 @@ fun InjuvApp(
     }
 
     // Cada 30 s refresca postulaciones y notificaciones; si llega una nueva, el aviso se abre solo.
-    LaunchedEffect(usuario?.id) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(usuario?.id, lifecycle) {
         if (usuario == null) return@LaunchedEffect
         var primera = true
-        while (true) {
-            runCatching { ApiClient.call { notificaciones() } }.onSuccess { resp ->
-                val conocidas = notificaciones.map { it.id }.toSet()
-                val llegaron = resp.items.any { !it.leida && it.id !in conocidas && it.tipo != "pendiente_calificar" && notifPrefs.permite(it.tipo) }
-                notificaciones = resp.items
-                // Al abrir la app solo se avisa si hay no leídas; después, solo por las que llegan.
-                if (llegaron && (!primera || resp.no_leidas > 0)) showStatusAlert = true
-            }
-            primera = false
-            runCatching { ApiClient.call { misPostulaciones() } }.onSuccess { lista ->
-                postulaciones = lista
-                // Voluntariados terminados pendientes de tu reseña a la organización.
-                val recordadas = SessionManager.calificarVistos()
-                val nuevasCalificar = if (usuario?.rol != "user") emptyList()
-                    else lista.filter { it.pendienteCalificarOrg() && it.id !in recordadas }
-                if (nuevasCalificar.any { n -> calificarPendientes.none { it.id == n.id } } && notifPrefs.permiteCalificar()) {
-                    showStatusAlert = true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                sondear { ApiClient.call { notificaciones() } }.onSuccess { resp ->
+                    val conocidas = notificaciones.map { it.id }.toSet()
+                    val llegaron = resp.items.any { !it.leida && it.id !in conocidas && it.tipo != "pendiente_calificar" && notifPrefs.permite(it.tipo) }
+                    notificaciones = resp.items
+                    // Al abrir la app solo se avisa si hay no leídas; después, solo por las que llegan.
+                    if (llegaron && (!primera || resp.no_leidas > 0)) showStatusAlert = true
                 }
-                calificarPendientes = nuevasCalificar
+                primera = false
+                sondear { ApiClient.call { misPostulaciones() } }.onSuccess { lista ->
+                    postulaciones = lista
+                    // Voluntariados terminados pendientes de tu reseña a la organización.
+                    val recordadas = SessionManager.calificarVistos()
+                    val nuevasCalificar = if (usuario?.rol != "user") emptyList()
+                        else lista.filter { it.pendienteCalificarOrg() && it.id !in recordadas }
+                    if (nuevasCalificar.any { n -> calificarPendientes.none { it.id == n.id } } && notifPrefs.permiteCalificar()) {
+                        showStatusAlert = true
+                    }
+                    calificarPendientes = nuevasCalificar
+                }
+                val version = lecturaForo
+                sondear { ApiClient.call { foros() } }.onSuccess { if (lecturaForo == version) foros = it }
+                if (postulaciones.any { it.tienePanelActivo }) {
+                    sondear { ApiClient.call { academia() } }.onSuccess { documentos = it }
+                }
+                delay(30_000)
             }
-            val version = lecturaForo
-            runCatching { ApiClient.call { foros() } }.onSuccess { if (lecturaForo == version) foros = it }
-            if (postulaciones.any { it.tienePanelActivo }) {
-                runCatching { ApiClient.call { academia() } }.onSuccess { documentos = it }
-            }
-            delay(30_000)
         }
     }
 
@@ -326,6 +334,8 @@ fun InjuvApp(
     var areaFiltro by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
+        modifier = Modifier.background(T.bgBase).safeDrawingPadding(),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = T.bgBase,
         bottomBar = {
             if (currentBaseRoute in screensWithBottomNav) {
@@ -815,7 +825,6 @@ private fun BottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
             .padding(start = 6.dp, end = 6.dp, bottom = 10.dp, top = 4.dp),
     ) {
         Row(
@@ -906,6 +915,15 @@ private fun Oportunidad.comoPrograma() = Opportunity(
     imageUrl = if (tiene_imagen) ApiClient.imagenOportunidad(id) else "",
 )
 
+// No convertir la cancelación de STARTED en un fallo de red ni iniciar la siguiente petición.
+private suspend fun <T> sondear(carga: suspend () -> T): Result<T> = try {
+    Result.success(carga())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
+}
+
 private fun tituloForo(
     programId: Int,
     postulaciones: List<PostulacionUsuario>,
@@ -935,24 +953,27 @@ private fun ForoRoute(
     var cargando by remember(programId, canal) { mutableStateOf(true) }
     var errorCarga by remember(programId, canal) { mutableStateOf<String?>(null) }
     var reintento by remember(programId, canal) { mutableIntStateOf(0) }
-    LaunchedEffect(programId, canal, reintento) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(programId, canal, reintento, lifecycle) {
         var primera = true
-        while (true) {
-            runCatching { ApiClient.call { foroMensajes(programId, canal) } }
-                .onSuccess {
-                    mensajes = it
-                    onLeido()
-                    errorCarga = null
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                sondear { ApiClient.call { foroMensajes(programId, canal) } }
+                    .onSuccess {
+                        mensajes = it
+                        onLeido()
+                        errorCarga = null
+                    }
+                    .onFailure {
+                        // Con mensajes previos se conservan visibles; el error solo bloquea la lista vacía.
+                        errorCarga = it.message ?: "No se pudieron cargar los mensajes."
+                    }
+                if (primera) {
+                    cargando = false
+                    primera = false
                 }
-                .onFailure {
-                    // Con mensajes previos se conservan visibles; el error solo bloquea la lista vacía.
-                    errorCarga = it.message ?: "No se pudieron cargar los mensajes."
-                }
-            if (primera) {
-                cargando = false
-                primera = false
+                delay(10_000)
             }
-            delay(10_000)
         }
     }
     val esChat = canal == "chat"
@@ -966,7 +987,9 @@ private fun ForoRoute(
         onSend = { text ->
             scope.launch {
                 runCatching { ApiClient.call { publicarEnForo(programId, ForoMensajeBody(canal, text)) } }
-                    .onSuccess { nuevo -> mensajes = mensajes + nuevo }
+                    .onSuccess { nuevo ->
+                        if (mensajes.none { it.id == nuevo.id }) mensajes = mensajes + nuevo
+                    }
                     .onFailure {
                         Toast.makeText(context, it.message ?: "No se pudo enviar el mensaje.", Toast.LENGTH_LONG).show()
                     }

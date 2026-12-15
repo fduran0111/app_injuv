@@ -7,9 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +55,6 @@ import com.injuv.voluntariado.components.Avatar
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,14 +96,6 @@ fun ForumScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val fijado = messages.lastOrNull { it.fijado }
-
-    // Insets del teclado: el Scaffold ya aplica navigationBars abajo, así que solo se
-    // necesita el excedente del teclado sobre la nav bar (ime - navBars). Cuando el
-    // teclado está cerrado el excedente es 0 y queda solo el inset de navegación.
-    val density = LocalDensity.current
-    val tecladoExtraPx = (WindowInsets.ime.getBottom(density) - WindowInsets.navigationBars.getBottom(density))
-        .coerceAtLeast(0)
-    val tecladoExtra = with(density) { tecladoExtraPx.toDp() }
 
     // Auto-scroll inteligente: el estado se reinicia si cambia el foro (primer mensaje distinto).
     val primeraClave = messages.firstOrNull()?.id ?: -1
@@ -151,8 +139,7 @@ fun ForumScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(T.bgBase)
-            .padding(bottom = tecladoExtra),
+            .background(T.bgBase),
     ) {
         SubHeader(
             titulo = headerTitle,
@@ -234,7 +221,7 @@ fun ForumScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(messages) { message ->
+                    items(messages, key = { it.id }, contentType = { "mensaje" }) { message ->
                         Row(verticalAlignment = Alignment.Top) {
                             Avatar(message.author, size = 36.dp)
                             Spacer(Modifier.width(10.dp))
