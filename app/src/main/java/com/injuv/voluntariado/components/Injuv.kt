@@ -37,7 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Accessible
+import androidx.compose.material.icons.automirrored.filled.Accessible
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Favorite
@@ -160,8 +160,8 @@ fun tonoEstado(estado: String): Tono = when (estado) {
 @Composable
 fun Etiqueta(
     texto: String,
-    tono: Tono = Tono.Neutral,
     modifier: Modifier = Modifier,
+    tono: Tono = Tono.Neutral,
     icono: ImageVector? = null,
     solida: Boolean = false,
 ) {
@@ -195,21 +195,21 @@ fun Etiqueta(
 /** Etiqueta de plazo de postulación (DeadlineBadge de la web). */
 @Composable
 fun EtiquetaPlazo(fecha: String?, estado: String, modifier: Modifier = Modifier, postulado: Boolean = false, solida: Boolean = false) {
-    if (postulado) return Etiqueta("Ya postulaste", Tono.Violeta, modifier, solida = solida)
-    if (estado == "cerrada") return Etiqueta("Cerrada", Tono.Gris, modifier, solida = solida)
+    if (postulado) return Etiqueta("Ya postulaste", modifier, Tono.Violeta, solida = solida)
+    if (estado == "cerrada") return Etiqueta("Cerrada", modifier, Tono.Gris, solida = solida)
     val dias = diasHasta(fecha)
     when {
-        dias == null -> Etiqueta("Abierta", Tono.Verde, modifier, solida = solida)
-        dias < 0 -> Etiqueta("Plazo vencido", Tono.Gris, modifier, solida = solida)
-        dias == 0 -> Etiqueta("Cierra hoy", Tono.Rojo, modifier, solida = solida)
-        dias <= 7 -> Etiqueta("Cierra en $dias ${if (dias == 1) "día" else "días"}", Tono.Ambar, modifier, solida = solida)
-        else -> Etiqueta("Abierta", Tono.Verde, modifier, solida = solida)
+        dias == null -> Etiqueta("Abierta", modifier, Tono.Verde, solida = solida)
+        dias < 0 -> Etiqueta("Plazo vencido", modifier, Tono.Gris, solida = solida)
+        dias == 0 -> Etiqueta("Cierra hoy", modifier, Tono.Rojo, solida = solida)
+        dias <= 7 -> Etiqueta("Cierra en $dias ${if (dias == 1) "día" else "días"}", modifier, Tono.Ambar, solida = solida)
+        else -> Etiqueta("Abierta", modifier, Tono.Verde, solida = solida)
     }
 }
 
 /** Etiqueta del estado de una postulación con el tono de la web. */
 @Composable
-fun EtiquetaEstado(estado: String, modifier: Modifier = Modifier) = Etiqueta(estado, tonoEstado(estado), modifier)
+fun EtiquetaEstado(estado: String, modifier: Modifier = Modifier) = Etiqueta(estado, modifier, tonoEstado(estado))
 
 /* ---------- Ficha (filtros) ---------- */
 
@@ -317,12 +317,12 @@ fun TituloMarcador(
         modifier = modifier.drawBehind {
             val l = layout ?: return@drawBehind
             val ini = inicio ?: return@drawBehind
-            val fin = fin ?: return@drawBehind
+            val tope = fin ?: return@drawBehind
             val marcador = if (T.isDark) T.ambar.copy(alpha = 0.22f) else T.ambar
             var i: Int = ini
-            while (i < fin) {
+            while (i < tope) {
                 val linea = l.getLineForOffset(i)
-                val finLinea = minOf(fin, l.getLineEnd(linea, visibleEnd = true))
+                val finLinea = minOf(tope, l.getLineEnd(linea, visibleEnd = true))
                 if (finLinea <= i) break
                 val izq = l.getBoundingBox(i).left
                 val der = l.getBoundingBox(finLinea - 1).right
@@ -576,7 +576,7 @@ fun BotonContorno(
 
 /** Avatar con foto o iniciales en tinta (Avatar de la web). */
 @Composable
-fun Avatar(nombre: String, url: String? = null, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun Avatar(nombre: String, modifier: Modifier = Modifier, url: String? = null, size: Dp = 40.dp) {
     val T = LocalAppColors.current
     val iniciales = nombre.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
     Box(
@@ -632,7 +632,7 @@ fun iconoArea(area: String): ImageVector = when (area) {
     "Animales" -> Icons.Filled.Pets
     "Adultos Mayores" -> Icons.Filled.Favorite
     "Niños y Jóvenes" -> Icons.Filled.ChildCare
-    "Discapacidad" -> Icons.Filled.Accessible
+    "Discapacidad" -> Icons.AutoMirrored.Filled.Accessible
     else -> Icons.Filled.VolunteerActivism
 }
 
@@ -820,7 +820,7 @@ fun CabeceraPerfil(
                         TituloMarcador(nombre, resaltado = nombre.split(" ").firstOrNull(), fontSize = 23.sp, maxLines = 2)
                         if (rol != null) {
                             Spacer(Modifier.height(6.dp))
-                            Etiqueta(rol, tonoRol)
+                            Etiqueta(rol, tono = tonoRol)
                         }
                         debajoRol()
                     }

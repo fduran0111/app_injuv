@@ -104,7 +104,6 @@ import java.util.TimeZone
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(onAuthenticated: (usuario: Usuario, birthDateMillis: Long?) -> Unit = { _, _ -> }) {
-    val T = LocalAppColors.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var isLogin by remember { mutableStateOf(true) }

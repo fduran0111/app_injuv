@@ -28,16 +28,16 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.filled.Article
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.outlined.VolunteerActivism
-import androidx.compose.material.icons.outlined.Article
-import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
@@ -141,11 +141,11 @@ enum class BottomNavItem(val route: String, val label: String) {
 }
 
 @Composable
-fun bottomNavIcon(item: BottomNavItem, active: Boolean, tint: Color = Color.Unspecified) {
+fun BottomNavIcon(item: BottomNavItem, active: Boolean, tint: Color = Color.Unspecified) {
     val icon = when (item) {
         BottomNavItem.Home -> if (active) Icons.Filled.Home else Icons.Outlined.Home
-        BottomNavItem.Applications -> if (active) Icons.Filled.Assignment else Icons.Outlined.Assignment
-        BottomNavItem.News -> if (active) Icons.Filled.Article else Icons.Outlined.Article
+        BottomNavItem.Applications -> if (active) Icons.AutoMirrored.Filled.Assignment else Icons.AutoMirrored.Outlined.Assignment
+        BottomNavItem.News -> if (active) Icons.AutoMirrored.Filled.Article else Icons.AutoMirrored.Outlined.Article
         BottomNavItem.Tutor -> if (active) Icons.Filled.Groups else Icons.Outlined.Groups
         BottomNavItem.Forums -> if (active) Icons.Filled.Forum else Icons.Outlined.Forum
         BottomNavItem.Voluntariados -> if (active) Icons.Filled.VolunteerActivism else Icons.Outlined.VolunteerActivism

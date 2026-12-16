@@ -72,7 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.injuv.voluntariado.screens.MisVoluntariadosScreen
 import com.injuv.voluntariado.components.ResourcesMenuCard
 import com.injuv.voluntariado.components.StatusAlertSheet
-import com.injuv.voluntariado.components.bottomNavIcon
+import com.injuv.voluntariado.components.BottomNavIcon
 import com.injuv.voluntariado.components.rememberCarga
 import com.injuv.voluntariado.data.NotificationPreferences
 import com.injuv.voluntariado.data.claveLectura
@@ -128,6 +128,7 @@ import com.injuv.voluntariado.ui.theme.InstrumentSans
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.core.content.edit
 
 private val screensWithBottomNav = setOf(
     "home",
@@ -165,9 +166,9 @@ fun InjuvApp(
     //  - super tutor: administrador de la organización, gestiona todo;
     //  - tutor: integrante asignado como encargado de uno o más voluntariados;
     //  - voluntario: cualquier otra cuenta.
-    var tutorProgramId by remember { mutableStateOf(session.tutorProgramId()) }
-    var orgVersion by remember { mutableStateOf(0) }
-    var attendanceVersion by remember { mutableStateOf(0) }
+    var tutorProgramId by remember { mutableIntStateOf(session.tutorProgramId()) }
+    var orgVersion by remember { mutableIntStateOf(0) }
+    var attendanceVersion by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     fun avisar(e: Throwable) {
         Toast.makeText(context, e.message ?: "Ocurrió un error inesperado.", Toast.LENGTH_LONG).show()
@@ -220,8 +221,8 @@ fun InjuvApp(
         val nuevos = vistos + lista.map { it.claveLectura() }
         if (nuevos != vistos) {
             vistos = nuevos
-            lecturas.edit().putStringSet(clave, nuevos).apply()
-        }
+            lecturas.edit { putStringSet(clave, nuevos) }
+            }
     }
     val pendientes = remember(postulaciones, foros, documentos, vistos) {
         pendientesPorVoluntariado(postulaciones, foros, documentos, vistos)
@@ -499,7 +500,6 @@ fun InjuvApp(
                         )
                     }
                     composable("settings") {
-                        val notifPrefs = remember { NotificationPreferences(context) }
                         SettingsScreen(
                             isDarkTheme = isDarkTheme,
                             onDarkThemeChange = onDarkThemeChange,
@@ -862,9 +862,9 @@ private fun BottomBar(
                         ) {
                             if (item == BottomNavItem.Voluntariados && pendientes > 0) {
                                 BadgedBox(badge = { Badge { Text(if (pendientes > 99) "99+" else "$pendientes") } }) {
-                                    bottomNavIcon(item = item, active = isActive, tint = tint)
+                                    BottomNavIcon(item = item, active = isActive, tint = tint)
                                 }
-                            } else bottomNavIcon(item = item, active = isActive, tint = tint)
+                            } else BottomNavIcon(item = item, active = isActive, tint = tint)
                         }
                         Spacer(Modifier.height(3.dp))
                         Text(

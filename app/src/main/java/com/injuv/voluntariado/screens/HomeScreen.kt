@@ -206,7 +206,7 @@ fun HomeScreen(
             )
             EstadoCarga(oportunidades) { lista ->
                 if (lista.isEmpty()) {
-                    Vacio("No hay oportunidades abiertas", "Vuelve pronto: las organizaciones publican nuevas convocatorias seguido.")
+                    Vacio("No hay oportunidades abiertas", descripcion = "Vuelve pronto: las organizaciones publican nuevas convocatorias seguido.")
                 } else {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),

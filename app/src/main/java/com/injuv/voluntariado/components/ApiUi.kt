@@ -2,7 +2,6 @@ package com.injuv.voluntariado.components
 
 import android.app.DownloadManager
 import android.content.Context
-import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -79,6 +78,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
+import androidx.core.net.toUri
 
 /** Estado de una carga desde la API. */
 sealed interface Carga<out T> {
@@ -172,7 +172,7 @@ fun ErrorCarga(mensaje: String, onReintentar: () -> Unit, modifier: Modifier = M
 
 /** Estado vacío de la web (EmptyState): caja punteada con ícono en recuadro de tinta. */
 @Composable
-fun Vacio(titulo: String, descripcion: String? = null, modifier: Modifier = Modifier, icono: ImageVector = Icons.Outlined.Inbox) {
+fun Vacio(titulo: String, modifier: Modifier = Modifier, descripcion: String? = null, icono: ImageVector = Icons.Outlined.Inbox) {
     val T = LocalAppColors.current
     Column(
         modifier = modifier
@@ -224,7 +224,7 @@ fun colorEstado(estado: String, T: AppColors): Color = when (estado) {
  */
 fun descargarArchivo(context: Context, url: String, nombreArchivo: String) {
     try {
-        val request = DownloadManager.Request(Uri.parse(url))
+        val request = DownloadManager.Request(url.toUri())
             .setTitle(nombreArchivo)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nombreArchivo.replace(Regex("[\\\\/:*?\"<>|]"), "_"))

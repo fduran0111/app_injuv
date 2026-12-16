@@ -51,8 +51,8 @@ fun formatearPeriodo(inicio: String?, fin: String?): String = when {
 fun formatearTamano(bytes: Long?): String {
     if (bytes == null || bytes <= 0) return ""
     val kb = bytes / 1024.0
-    return if (kb < 1024) String.format(Locale("es", "CL"), "%.0f KB", kb)
-    else String.format(Locale("es", "CL"), "%.1f MB", kb / 1024)
+    return if (kb < 1024) String.format(Locale.forLanguageTag("es-CL"), "%.0f KB", kb)
+    else String.format(Locale.forLanguageTag("es-CL"), "%.1f MB", kb / 1024)
 }
 
 /** Tipo de archivo legible a partir del MIME o del nombre ("PDF", "DOCX", "MP4"…). */
@@ -71,7 +71,7 @@ fun tipoArchivo(mime: String?, nombre: String): String {
 /** Minutos de lectura estimados (≈200 palabras por minuto). */
 fun minutosLectura(texto: String): Int = (texto.split(Regex("\\s+")).size / 200).coerceAtLeast(1)
 
-fun formatearHoras(horas: Double): String = if (horas % 1.0 == 0.0) horas.toInt().toString() else String.format(Locale("es", "CL"), "%.1f", horas)
+fun formatearHoras(horas: Double): String = if (horas % 1.0 == 0.0) horas.toInt().toString() else String.format(Locale.forLanguageTag("es-CL"), "%.1f", horas)
 
 /** Normaliza el RUT a solo dígitos y K (el backend lo valida igual). */
 fun limpiarRut(rut: String): String = rut.filter { it.isDigit() || it == 'k' || it == 'K' }.uppercase()

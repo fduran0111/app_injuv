@@ -1,7 +1,6 @@
 package com.injuv.voluntariado.screens
 
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Email
@@ -54,7 +53,6 @@ import com.injuv.voluntariado.components.Avatar
 import com.injuv.voluntariado.components.DocumentCard
 import com.injuv.voluntariado.components.descargarArchivo
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
@@ -85,6 +83,7 @@ import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
 import kotlinx.coroutines.launch
+import androidx.core.net.toUri
 
 /** Detalle de una oportunidad (GET /oportunidades/{id}) con el botón real de postular. */
 @Composable
@@ -99,7 +98,7 @@ fun ApplicationDetailScreen(oportunidadId: Int, onBack: () -> Unit, onOpenOrg: (
     ) {
         if (carga.datos == null) {
             IconButton(onClick = onBack, modifier = Modifier.padding(8.dp)) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Volver", tint = T.textPrimary)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = T.textPrimary)
             }
         }
         EstadoCarga(carga) { op ->
@@ -212,7 +211,7 @@ private fun DetalleOportunidad(
                 if (opportunity.tipo_de_voluntariado.isNotBlank() && (opportunity.tiene_imagen || opportunity.organizacion_tiene_logo)) {
                     Etiqueta(
                         opportunity.tipo_de_voluntariado,
-                        Tono.Azul,
+                        tono = Tono.Azul,
                         solida = true,
                         icono = iconoArea(opportunity.tipo_de_voluntariado),
                         modifier = Modifier.padding(12.dp),
@@ -292,14 +291,14 @@ private fun DetalleOportunidad(
                                         fontSize = 13.sp,
                                         color = if (T.isDark) T.blue else T.action,
                                         modifier = Modifier.clickable {
-                                            runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${opportunity.responsable_email}"))) }
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:${opportunity.responsable_email}".toUri())) }
                                         },
                                     )
                                 }
                             }
                             if (opportunity.responsable_email.isNotBlank()) {
                                 BotonCirculo(Icons.Filled.Email, "Escribir al responsable", {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${opportunity.responsable_email}"))) }
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:${opportunity.responsable_email}".toUri())) }
                                 })
                             }
                         }

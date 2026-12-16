@@ -1,6 +1,7 @@
 package com.injuv.voluntariado.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 class ProfilePreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -31,30 +32,30 @@ class ProfilePreferences(context: Context) {
     }
 
     fun save(profile: UserProfile) {
-        prefs.edit()
-            .putString(KEY_NAME, profile.name)
-            .putString(KEY_EMAIL, profile.email)
-            .putString(KEY_PHONE, profile.phone)
-            .putString(KEY_AGE, profile.age)
-            .putString(KEY_REGION, profile.region)
-            .putString(KEY_CITY, profile.city)
-            .putString(KEY_COMMUNE, profile.commune)
-            .putString(KEY_ABOUT, profile.about)
-            .putString(KEY_PHOTO, profile.photoUri)
-            .putBoolean(KEY_PRIV_HOURS, profile.privacy.volunteerHours)
-            .putBoolean(KEY_PRIV_AGE, profile.privacy.age)
-            .putBoolean(KEY_PRIV_EMAIL, profile.privacy.email)
-            .putBoolean(KEY_PRIV_PHONE, profile.privacy.phone)
-            .putBoolean(KEY_PRIV_LOCATION, profile.privacy.location)
-            .putBoolean(KEY_PRIV_ABOUT, profile.privacy.aboutMe)
-            .putBoolean(KEY_PRIV_EXPERIENCE, profile.privacy.volunteerExperience)
-            .putBoolean(KEY_PRIV_REVIEWS, profile.privacy.reviews)
-            .apply()
+        prefs.edit {
+            putString(KEY_NAME, profile.name)
+            putString(KEY_EMAIL, profile.email)
+            putString(KEY_PHONE, profile.phone)
+            putString(KEY_AGE, profile.age)
+            putString(KEY_REGION, profile.region)
+            putString(KEY_CITY, profile.city)
+            putString(KEY_COMMUNE, profile.commune)
+            putString(KEY_ABOUT, profile.about)
+            putString(KEY_PHOTO, profile.photoUri)
+            putBoolean(KEY_PRIV_HOURS, profile.privacy.volunteerHours)
+            putBoolean(KEY_PRIV_AGE, profile.privacy.age)
+            putBoolean(KEY_PRIV_EMAIL, profile.privacy.email)
+            putBoolean(KEY_PRIV_PHONE, profile.privacy.phone)
+            putBoolean(KEY_PRIV_LOCATION, profile.privacy.location)
+            putBoolean(KEY_PRIV_ABOUT, profile.privacy.aboutMe)
+            putBoolean(KEY_PRIV_EXPERIENCE, profile.privacy.volunteerExperience)
+            putBoolean(KEY_PRIV_REVIEWS, profile.privacy.reviews)
+}
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
-    }
+        prefs.edit { clear() }
+        }
 
 
     companion object {

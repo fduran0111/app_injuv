@@ -1,7 +1,6 @@
 package com.injuv.voluntariado.screens
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Language
@@ -64,6 +63,7 @@ import com.injuv.voluntariado.components.TituloSeccion
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
+import androidx.core.net.toUri
 
 /**
  * Perfil público de una organización (GET /organizaciones/{id}): banner, logo, datos,
@@ -126,7 +126,7 @@ fun OrgProfileScreen(
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.35f)),
                 ) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
                 }
             }
 
@@ -269,24 +269,24 @@ fun OrgProfileScreen(
                     ) {
                         if (org.email_contacto.isNotBlank()) {
                             ContactoFila(Icons.Filled.Email, org.email_contacto) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${org.email_contacto}"))) }
+                                runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:${org.email_contacto}".toUri())) }
                             }
                         }
                         if (org.telefono_contacto.isNotBlank()) {
                             ContactoFila(Icons.Filled.Phone, org.telefono_contacto) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${org.telefono_contacto}"))) }
+                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, "tel:${org.telefono_contacto}".toUri())) }
                             }
                         }
                         if (org.sitio_web.isNotBlank()) {
                             ContactoFila(Icons.Filled.Language, org.sitio_web.replace(Regex("^https?://"), "")) {
                                 val url = if (org.sitio_web.startsWith("http")) org.sitio_web else "https://${org.sitio_web}"
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                             }
                         }
                         org.redes_sociales.forEach { red ->
                             ContactoFila(Icons.Filled.Share, red.replace(Regex("^https?://"), "")) {
                                 val url = if (red.startsWith("http")) red else "https://$red"
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                             }
                         }
                     }
@@ -387,7 +387,6 @@ private fun OrgStat(icon: ImageVector, value: String, label: String) {
 
 @Composable
 private fun SeccionOrg(texto: String) {
-    val T = LocalAppColors.current
     TituloSeccion(texto)
 }
 

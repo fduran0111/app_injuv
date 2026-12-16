@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -170,7 +171,7 @@ fun ProfileScreen(
                         Spacer(Modifier.height(6.dp))
                         Etiqueta(
                             "${org.nombre ?: "Organización"} · ${if (org.rol == "miembro") "Miembro" else "Administrador"}",
-                            Tono.Ambar,
+                            tono = Tono.Ambar,
                             icono = Icons.Filled.Business,
                         )
                     }
@@ -449,7 +450,7 @@ private fun CalificarOrgDialog(
     onEnviar: (texto: String, nota: Double, publica: Boolean) -> Unit,
 ) {
     val T = LocalAppColors.current
-    var nota by remember { mutableStateOf(0) }
+    var nota by remember { mutableIntStateOf(0) }
     var texto by remember { mutableStateOf("") }
     var publica by remember { mutableStateOf(true) }
 

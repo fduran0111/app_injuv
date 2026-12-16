@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Icon
@@ -187,7 +187,7 @@ fun OrganizationScreen(
                 }
                 if (gestiona) {
                     IconButton(onClick = { onViewAttendance(opportunity.id) }) {
-                        Icon(Icons.Filled.FactCheck, contentDescription = "Asistencia", tint = T.coral, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Filled.FactCheck, contentDescription = "Asistencia", tint = T.coral, modifier = Modifier.size(20.dp))
                     }
                 }
                 if (canManage) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = T.textSubtle)
