@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.core.content.edit
 
 /**
  * Sesión del usuario: guarda el JWT y los datos de `/auth/me` en SharedPreferences privadas
@@ -52,10 +53,10 @@ object SessionManager {
     @Synchronized
     fun guardar(respuesta: TokenResponse) {
         try {
-            prefs.edit()
-                .putString(KEY_TOKEN, CifradoSesion.cifrar(KEY_TOKEN, respuesta.access_token))
-                .putString(KEY_USER, cifrarUsuario(respuesta.user))
-                .apply()
+            prefs.edit {
+                putString(KEY_TOKEN, CifradoSesion.cifrar(KEY_TOKEN, respuesta.access_token))
+                putString(KEY_USER, cifrarUsuario(respuesta.user))
+            }
         } catch (_: Exception) {
             cerrarSesion()
             throw ApiException("No se pudo proteger la sesión en este dispositivo. Vuelve a intentarlo.")
@@ -69,7 +70,7 @@ object SessionManager {
     fun actualizarUsuario(usuario: Usuario) {
         if (token == null || usuario.id != _user.value?.id) return
         try {
-            prefs.edit().putString(KEY_USER, cifrarUsuario(usuario)).apply()
+            prefs.edit { putString(KEY_USER, cifrarUsuario(usuario)) }
         } catch (_: Exception) {
             cerrarSesion()
             return
@@ -87,8 +88,8 @@ object SessionManager {
     fun cerrarSesion() {
         token = null
         _user.value = null
-        prefs.edit().clear().apply()
-    }
+        prefs.edit { clear() }
+        }
 
     /** Un 401 con token cerró la sesión; [mensaje] es el "detail" del servidor, si vino. */
     internal fun onSessionExpired(mensaje: String?) {
@@ -110,6 +111,6 @@ object SessionManager {
 
     fun guardarCalificarVisto(postulacionId: Int) {
         val actuales = prefs.getStringSet(KEY_CALIFICAR, emptySet()).orEmpty()
-        prefs.edit().putStringSet(KEY_CALIFICAR, actuales + postulacionId.toString()).apply()
-    }
+        prefs.edit { putStringSet(KEY_CALIFICAR, actuales + postulacionId.toString()) }
+        }
 }

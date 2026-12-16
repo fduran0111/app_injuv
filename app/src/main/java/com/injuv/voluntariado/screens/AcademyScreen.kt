@@ -67,7 +67,7 @@ fun AcademyScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit, oportunidad
         if (carga.datos == null) {
             item { EstadoCarga(carga) {} }
         } else if (filtered.isEmpty()) {
-            item { Vacio("Aún no hay material en la Academia", "El material de formación aparece cuando participas en un voluntariado que lo tenga asignado.") }
+            item { Vacio("Aún no hay material en la Academia", descripcion = "El material de formación aparece cuando participas en un voluntariado que lo tenga asignado.") }
         }
         items(filtered, key = { it.id }) { doc ->
             DocumentCard(

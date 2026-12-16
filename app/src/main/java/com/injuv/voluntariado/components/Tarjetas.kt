@@ -88,7 +88,7 @@ fun TarjetaOportunidad(
                 verticalAlignment = Alignment.Top,
             ) {
                 if (op.tipo_de_voluntariado.isNotBlank() && (op.tiene_imagen || op.organizacion_tiene_logo)) {
-                    Etiqueta(op.tipo_de_voluntariado, Tono.Azul, solida = true, icono = iconoArea(op.tipo_de_voluntariado))
+                    Etiqueta(op.tipo_de_voluntariado, tono = Tono.Azul, solida = true, icono = iconoArea(op.tipo_de_voluntariado))
                 } else {
                     Spacer(Modifier.size(1.dp))
                 }
@@ -302,7 +302,7 @@ fun TarjetaDocumento(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     if (!etiqueta.isNullOrBlank()) {
-                        Etiqueta(etiqueta, tonoEtiqueta)
+                        Etiqueta(etiqueta, tono = tonoEtiqueta)
                         Spacer(Modifier.height(6.dp))
                     }
                     Text(

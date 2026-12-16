@@ -72,7 +72,7 @@ fun ForumsScreen(
             item {
                 Vacio(
                     "Aún no tienes foros activos",
-                    emptyText,
+                    descripcion = emptyText,
                     icono = Icons.Outlined.Forum,
                 )
             }

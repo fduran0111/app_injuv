@@ -159,7 +159,6 @@ fun NotificationsScreen(
 
 @Composable
 private fun Seccion(texto: String) {
-    val T = LocalAppColors.current
     TituloSeccion(texto)
 }
 

@@ -19,6 +19,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import androidx.core.net.toUri
 
 /*
  * Operaciones que antes se guardaban solo en el teléfono y ahora van al backend de la
@@ -89,8 +90,8 @@ suspend fun guardarPerfil(
     if (despues.photoUri != antes.photoUri) {
         val uri = despues.photoUri
         actualizado = if (uri != null) {
-            conArchivoParaSubir(context, Uri.parse(uri), 5) { archivo ->
-                val mime = context.contentResolver.getType(Uri.parse(uri)) ?: "image/jpeg"
+            conArchivoParaSubir(context, uri.toUri(), 5) { archivo ->
+                val mime = context.contentResolver.getType(uri.toUri()) ?: "image/jpeg"
                 val extension = mime.substringAfter("/", "jpg").replace("jpeg", "jpg")
                 val parte = MultipartBody.Part.createFormData("imagen", "foto.$extension", archivo.asRequestBody(mime.toMediaTypeOrNull()))
                 ApiClient.call { subirFoto(parte) }
@@ -202,7 +203,7 @@ private fun fechaCorta(iso: String?): String {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         val fecha = parser.parse(iso.take(19))!!
-        SimpleDateFormat("d MMM, HH:mm", Locale("es", "CL")).apply {
+        SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("es-CL")).apply {
             timeZone = TimeZone.getTimeZone("America/Santiago")
         }.format(fecha)
     }.getOrDefault(iso)

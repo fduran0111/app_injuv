@@ -192,7 +192,6 @@ fun CertificadosScreen(
 
 @Composable
 private fun SeccionTitulo(texto: String) {
-    val T = LocalAppColors.current
     TituloSeccion(texto)
 }
 

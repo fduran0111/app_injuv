@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -51,6 +51,7 @@ import com.injuv.voluntariado.data.api.tipoArchivo
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.Bricolage
 import com.injuv.voluntariado.ui.theme.InstrumentSans
+import androidx.core.content.edit
 
 private const val PREFS = "injuv_prefs"
 private const val KEY_GUARDADOS = "biblioteca_guardados"
@@ -78,8 +79,8 @@ fun LibraryScreen(onShowAlert: () -> Unit, onToggleMenu: () -> Unit) {
     fun alternar(doc: Documento) {
         val id = doc.id.toString()
         guardados = if (id in guardados) guardados - id else guardados + id
-        prefs.edit().putStringSet(KEY_GUARDADOS, guardados).apply()
-    }
+        prefs.edit { putStringSet(KEY_GUARDADOS, guardados) }
+        }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -154,7 +155,7 @@ private fun BookCard(
             // Lomo del libro
             Box(Modifier.width(8.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.18f)))
             Icon(
-                Icons.Filled.MenuBook,
+                Icons.AutoMirrored.Filled.MenuBook,
                 contentDescription = null,
                 tint = marca,
                 modifier = Modifier

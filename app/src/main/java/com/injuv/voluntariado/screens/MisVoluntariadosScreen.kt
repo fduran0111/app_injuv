@@ -60,7 +60,7 @@ fun MisVoluntariadosScreen(
             item { EstadoCarga(carga) {} }
         } else if (lista.isEmpty()) {
             item {
-                Vacio("Aún no has postulado", "Explora las oportunidades abiertas para comenzar.")
+                Vacio("Aún no has postulado", descripcion = "Explora las oportunidades abiertas para comenzar.")
                 BotonPrimario("Ver oportunidades", onClick = onExplorar, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
             }
         } else {

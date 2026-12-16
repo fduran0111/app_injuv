@@ -57,7 +57,7 @@ fun NewsScreen(
         if (carga.datos == null) {
             item { EstadoCarga(carga) {} }
         } else if (noticias.isEmpty()) {
-            item { Vacio("Aún no hay noticias publicadas", "Cuando INJUV o las organizaciones publiquen novedades aparecerán aquí.") }
+            item { Vacio("Aún no hay noticias publicadas", descripcion = "Cuando INJUV o las organizaciones publiquen novedades aparecerán aquí.") }
         }
         itemsIndexed(noticias, key = { _, n -> n.id }) { index, news ->
             if (index == 1) {

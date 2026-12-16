@@ -20,7 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.School
@@ -201,7 +201,7 @@ fun VoluntariadoPanelScreen(
             if (enProceso && esVoluntario) {
                 Spacer(Modifier.height(10.dp))
                 AccionCard(
-                    icon = Icons.Filled.ExitToApp,
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
                     iconTint = T.coral,
                     title = "Retirar postulación",
                     subtitle = "Dejarás de participar en el proceso",

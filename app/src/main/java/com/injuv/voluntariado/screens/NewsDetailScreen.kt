@@ -86,8 +86,8 @@ private fun NewsDetailContent(news: Noticia, onBack: () -> Unit) {
         BackButton(onBack)
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Etiqueta(news.autor_nombre, Tono.Rojo)
-                Etiqueta("${minutosLectura(news.contenido)} min de lectura", Tono.Neutral, icono = Icons.Filled.Schedule)
+                Etiqueta(news.autor_nombre, tono = Tono.Rojo)
+                Etiqueta("${minutosLectura(news.contenido)} min de lectura", tono = Tono.Neutral, icono = Icons.Filled.Schedule)
             }
             Spacer(Modifier.height(14.dp))
             TituloMarcador(news.titulo, fontSize = 28.sp, maxLines = 6)

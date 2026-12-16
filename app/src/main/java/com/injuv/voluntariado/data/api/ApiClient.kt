@@ -26,6 +26,7 @@ object ApiClient {
     /** Termina en "/". Se define por tipo de build en app/build.gradle.kts. */
     val baseUrl: String = BuildConfig.API_BASE_URL
 
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true

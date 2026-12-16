@@ -214,7 +214,7 @@ fun ForumScreen(
                 isLoading && messages.isEmpty() -> Cargando(modifier = Modifier.fillMaxSize())
                 loadError != null && messages.isEmpty() ->
                     ErrorCarga(loadError, onReintentar = onRetry, modifier = Modifier.fillMaxSize())
-                messages.isEmpty() -> Vacio(emptyTitle, emptyDescription, modifier = Modifier.fillMaxSize())
+                messages.isEmpty() -> Vacio(emptyTitle, Modifier.fillMaxSize(), emptyDescription)
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -255,7 +255,7 @@ fun ForumScreen(
                                     )
                                     if (badge != null) {
                                         Spacer(Modifier.width(8.dp))
-                                        Etiqueta(badge.lowercase().replaceFirstChar { it.uppercase() }, Tono.Ambar)
+                                        Etiqueta(badge.lowercase().replaceFirstChar { it.uppercase() }, tono = Tono.Ambar)
                                     }
                                     Spacer(Modifier.weight(1f))
                                     if (message.fijado) {

@@ -1,7 +1,6 @@
 package com.injuv.voluntariado.screens
 
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +88,7 @@ import com.injuv.voluntariado.components.SubHeader
 import com.injuv.voluntariado.ui.theme.LocalAppColors
 import com.injuv.voluntariado.ui.theme.InstrumentSans
 import com.injuv.voluntariado.ui.theme.Bricolage
+import androidx.core.net.toUri
 
 private enum class EditSection(val label: String, val icon: ImageVector) {
     Photo("Foto", Icons.Outlined.PhotoCamera),
@@ -429,7 +429,7 @@ private fun PhotoSection(photoUri: String?, onPick: () -> Unit, onRemove: () -> 
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AsyncImage(
-                        model = Uri.parse(photoUri),
+                        model = photoUri.toUri(),
                         contentDescription = "Foto de perfil",
                         modifier = Modifier
                             .size(110.dp)

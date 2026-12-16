@@ -99,7 +99,7 @@ fun AttendanceScreen(
 
     fun labelFor(key: String): String {
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(key) ?: return key
-        return SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL")).format(date)
+        return SimpleDateFormat("EEEE d 'de' MMMM", Locale.forLanguageTag("es-CL")).format(date)
             .replaceFirstChar { it.uppercase() }
     }
 

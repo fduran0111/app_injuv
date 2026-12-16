@@ -18,7 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.RateReview
@@ -133,7 +133,7 @@ fun NotificationSettingsScreen(
             )
             Spacer(Modifier.height(10.dp))
             PrefToggle(
-                icon = Icons.Filled.ListAlt,
+                icon = Icons.AutoMirrored.Filled.ListAlt,
                 title = "Resumen de postulaciones",
                 subtitle = "El estado actual de tus postulaciones activas",
                 checked = resumen,

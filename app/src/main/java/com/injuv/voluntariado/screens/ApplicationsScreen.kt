@@ -56,7 +56,6 @@ fun ApplicationsScreen(
     areaInicial: String? = null,
     onAreaAplicada: () -> Unit = {},
 ) {
-    val T = LocalAppColors.current
     var selectedCategory by rememberSaveable { mutableStateOf("Todas") }
     var busqueda by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(areaInicial) {
@@ -107,7 +106,7 @@ fun ApplicationsScreen(
             item {
                 Vacio(
                     if (q.isNotEmpty()) "Sin resultados para \"${busqueda.trim()}\"" else "No hay oportunidades en esta área",
-                    "Prueba con otra palabra o área, o vuelve más tarde.",
+                    descripcion = "Prueba con otra palabra o área, o vuelve más tarde.",
                 )
             }
         }

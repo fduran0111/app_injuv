@@ -1,6 +1,7 @@
 package com.injuv.voluntariado.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Preferencias de notificaciones del usuario, guardadas en el teléfono. Las notificaciones vienen
@@ -12,27 +13,27 @@ class NotificationPreferences(context: Context) {
     /** Interruptor general: apagado, ningún tipo muestra alertas. */
     var activas: Boolean
         get() = prefs.getBoolean(KEY_ACTIVAS, true)
-        set(v) = prefs.edit().putBoolean(KEY_ACTIVAS, v).apply()
+        set(v) = prefs.edit { putBoolean(KEY_ACTIVAS, v) }
 
     /** Cambios de estado en las postulaciones (novedades). */
     var estados: Boolean
         get() = prefs.getBoolean(KEY_ESTADOS, true)
-        set(v) = prefs.edit().putBoolean(KEY_ESTADOS, v).apply()
+        set(v) = prefs.edit { putBoolean(KEY_ESTADOS, v) }
 
     /** Anuncios de los tutores en los foros. */
     var anuncios: Boolean
         get() = prefs.getBoolean(KEY_ANUNCIOS, true)
-        set(v) = prefs.edit().putBoolean(KEY_ANUNCIOS, v).apply()
+        set(v) = prefs.edit { putBoolean(KEY_ANUNCIOS, v) }
 
     /** Recordatorios para calificar a la organización al terminar un voluntariado. */
     var calificar: Boolean
         get() = prefs.getBoolean(KEY_CALIFICAR, true)
-        set(v) = prefs.edit().putBoolean(KEY_CALIFICAR, v).apply()
+        set(v) = prefs.edit { putBoolean(KEY_CALIFICAR, v) }
 
     /** Resumen con el estado actual de las postulaciones activas. */
     var resumen: Boolean
         get() = prefs.getBoolean(KEY_RESUMEN, true)
-        set(v) = prefs.edit().putBoolean(KEY_RESUMEN, v).apply()
+        set(v) = prefs.edit { putBoolean(KEY_RESUMEN, v) }
 
     /** true si el tipo está permitido (interruptor general + el propio). */
     fun permiteEstados() = activas && estados
