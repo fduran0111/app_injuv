@@ -8,9 +8,6 @@
 # Interfaces de Retrofit: los métodos se invocan por proxy en runtime.
 -keep interface com.injuv.voluntariado.data.api.InjuvApi { *; }
 
-# Modelos de dominio usados con Gson/serialización implícita o reflexión.
--keep class com.injuv.voluntariado.data.** { *; }
-
 # kotlinx.serialization: conservar anotaciones y clases generadas.
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 -keepclassmembers class com.injuv.voluntariado.** {

@@ -21,14 +21,6 @@ class SessionPreferences(context: Context) {
         }
     }
 
-    fun logout() {
-        prefs.edit {
-            putBoolean(KEY_LOGGED_IN, false)
-            remove(KEY_NAME)
-            remove(KEY_EMAIL)
-        }
-    }
-
     /** Nombre con el que se registró una cuenta, indexado por email. Sobrevive al logout. */
     fun registeredName(email: String): String? = accounts.getString(email.trim().lowercase(), null)
 
