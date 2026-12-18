@@ -28,3 +28,5 @@ keystore.properties
 /app/release/
 *.apk
 *.aab
+
+.idea/caches/
