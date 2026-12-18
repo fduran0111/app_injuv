@@ -49,7 +49,7 @@ object ApiClient {
             val detalle = runCatching { response.peekBody(16_384).string() }.getOrNull()
                 ?.let { runCatching { json.parseToJsonElement(it).jsonObject["detail"] }.getOrNull() }
                 ?.let { (it as? JsonPrimitive)?.contentOrNull }
-            SessionManager.onSessionExpired(detalle)
+            SessionManager.onSessionExpired(token, detalle)
         }
         response
     }

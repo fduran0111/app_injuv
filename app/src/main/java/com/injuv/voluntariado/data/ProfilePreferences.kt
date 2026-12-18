@@ -6,7 +6,11 @@ import androidx.core.content.edit
 class ProfilePreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun load(defaultName: String, defaultEmail: String): UserProfile {
+    fun load(userId: Int): UserProfile {
+        if (prefs.getInt(KEY_OWNER, -1) != userId) {
+            prefs.edit { clear(); putInt(KEY_OWNER, userId) }
+            return UserProfile()
+        }
         val privacy = PrivacySettings(
             volunteerHours = prefs.getBoolean(KEY_PRIV_HOURS, true),
             age = prefs.getBoolean(KEY_PRIV_AGE, true),
@@ -18,8 +22,8 @@ class ProfilePreferences(context: Context) {
             reviews = prefs.getBoolean(KEY_PRIV_REVIEWS, true),
         )
         return UserProfile(
-            name = prefs.getString(KEY_NAME, defaultName) ?: defaultName,
-            email = prefs.getString(KEY_EMAIL, defaultEmail) ?: defaultEmail,
+            name = prefs.getString(KEY_NAME, "").orEmpty(),
+            email = prefs.getString(KEY_EMAIL, "").orEmpty(),
             phone = prefs.getString(KEY_PHONE, "") ?: "",
             age = prefs.getString(KEY_AGE, "") ?: "",
             region = prefs.getString(KEY_REGION, "") ?: "",
@@ -31,8 +35,9 @@ class ProfilePreferences(context: Context) {
         )
     }
 
-    fun save(profile: UserProfile) {
+    fun save(userId: Int, profile: UserProfile) {
         prefs.edit {
+            putInt(KEY_OWNER, userId)
             putString(KEY_NAME, profile.name)
             putString(KEY_EMAIL, profile.email)
             putString(KEY_PHONE, profile.phone)
@@ -50,15 +55,11 @@ class ProfilePreferences(context: Context) {
             putBoolean(KEY_PRIV_ABOUT, profile.privacy.aboutMe)
             putBoolean(KEY_PRIV_EXPERIENCE, profile.privacy.volunteerExperience)
             putBoolean(KEY_PRIV_REVIEWS, profile.privacy.reviews)
-}
+        }
     }
 
-    fun clear() {
-        prefs.edit { clear() }
-        }
-
-
     companion object {
+        private const val KEY_OWNER = "profile_user_id"
         private const val PREFS_NAME = "injuv_profile"
         private const val KEY_NAME = "profile_name"
         private const val KEY_EMAIL = "profile_email"

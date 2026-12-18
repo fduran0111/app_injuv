@@ -18,6 +18,7 @@ object SessionManager {
     private const val KEY_USER = "user"
     private const val KEY_CALIFICAR = "calificar_recordadas"
 
+    private lateinit var appContext: Context
     private lateinit var prefs: SharedPreferences
 
     private val _user = MutableStateFlow<Usuario?>(null)
@@ -33,7 +34,8 @@ object SessionManager {
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
-        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        appContext = context.applicationContext
+        prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.contains(KEY_TOKEN) && !prefs.contains(KEY_USER)) return
         try {
             val jwt = CifradoSesion.descifrar(KEY_TOKEN, requireNotNull(prefs.getString(KEY_TOKEN, null)))
@@ -87,14 +89,18 @@ object SessionManager {
     @Synchronized
     fun cerrarSesion() {
         token = null
-        _user.value = null
         prefs.edit { clear() }
+        for (nombre in listOf("injuv_prefs", "injuv_profile", "injuv_applications", "injuv_attendance", "lecturas_academia")) {
+            appContext.getSharedPreferences(nombre, Context.MODE_PRIVATE).edit { clear() }
         }
+        _user.value = null
+    }
 
     /** Un 401 con token cerró la sesión; [mensaje] es el "detail" del servidor, si vino. */
-    internal fun onSessionExpired(mensaje: String?) {
-        // Solo la primera respuesta 401 decide el motivo (varias llamadas pueden fallar a la vez).
-        if (token == null) return
+    @Synchronized
+    internal fun onSessionExpired(tokenEnviado: String, mensaje: String?) {
+        // Un 401 tardío no debe cerrar la sesión de otra cuenta.
+        if (token != tokenEnviado) return
         _motivoCierre.value = mensaje?.takeIf { it.isNotBlank() } ?: "Tu sesión expiró. Vuelve a iniciar sesión."
         cerrarSesion()
     }

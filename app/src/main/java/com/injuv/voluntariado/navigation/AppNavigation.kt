@@ -166,7 +166,6 @@ fun InjuvApp(
     //  - super tutor: administrador de la organización, gestiona todo;
     //  - tutor: integrante asignado como encargado de uno o más voluntariados;
     //  - voluntario: cualquier otra cuenta.
-    var tutorProgramId by remember { mutableIntStateOf(session.tutorProgramId()) }
     var orgVersion by remember { mutableIntStateOf(0) }
     var attendanceVersion by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -176,19 +175,18 @@ fun InjuvApp(
 
     // Sin sesión se muestra el login; al iniciar sesión (o si el token expira) cambia solo.
     val usuario by SessionManager.user.collectAsState()
-    var userProfile by remember { mutableStateOf(profilePrefs.load("", "")) }
-    LaunchedEffect(usuario) {
-        usuario?.let { u -> userProfile = profilePrefs.load(u.nombreCompleto, u.email).completarCon(u) }
-    }
-    if (usuario == null) {
+    val cuentaActual = usuario
+    if (cuentaActual == null) {
         AuthScreen(
             onAuthenticated = { u, birthMillis ->
-                val loaded = profilePrefs.load(u.nombreCompleto, u.email).completarCon(u)
-                userProfile = if (birthMillis != null) loaded.copy(age = computeAgeYears(birthMillis).toString()) else loaded
-                profilePrefs.save(userProfile)
+                val loaded = profilePrefs.load(u.id).completarCon(u)
+                profilePrefs.save(u.id, if (birthMillis != null) loaded.copy(age = computeAgeYears(birthMillis).toString()) else loaded)
             },
         )
         return
+    }
+    var userProfile by remember(cuentaActual) {
+        mutableStateOf(profilePrefs.load(cuentaActual.id).completarCon(cuentaActual))
     }
     LaunchedEffect(usuario?.id) { SessionManager.refrescar() }
     val orgRef = usuario?.organizacion
@@ -282,13 +280,6 @@ fun InjuvApp(
                 delay(30_000)
             }
         }
-    }
-
-    fun logout() {
-        SessionManager.cerrarSesion()
-        session.logout()
-        profilePrefs.clear()
-        userProfile = profilePrefs.load("", "")
     }
 
     val navController = rememberNavController()
@@ -508,7 +499,7 @@ fun InjuvApp(
                             certificadosCount = postulaciones.count { it.tiene_certificado } + (usuario?.certificados_personales?.size ?: 0),
                             notificacionesSubtitle = if (!notifPrefs.activas) "Desactivadas"
                                 else "Activadas · ${notifPrefs.tiposActivos()} ${if (notifPrefs.tiposActivos() == 1) "tipo" else "tipos"}",
-                            onLogout = { logout() },
+                            onLogout = SessionManager::cerrarSesion,
                         )
                     }
                     composable("notification_settings") {
@@ -590,7 +581,6 @@ fun InjuvApp(
                         TutorListScreen(
                             tutorias = tutorPrograms,
                             onOpen = { id ->
-                                tutorProgramId = id
                                 session.setTutorProgramId(id)
                                 navController.navigate("tutor_home/$id")
                             },
@@ -655,9 +645,9 @@ fun InjuvApp(
                                 // Si falla, la excepción sube a la pantalla, que muestra el mensaje.
                                 val u = guardarPerfil(context, cuenta, antes, updated, passwordActual)
                                 SessionManager.actualizarUsuario(u)
-                                userProfile = updated
-                                profilePrefs.save(updated)
-                                session.login(u.nombreCompleto, u.email)
+                                if (SessionManager.user.value?.id != cuenta.id || u.id != cuenta.id) return@EditProfileScreen
+                                userProfile = updated.completarCon(u)
+                                profilePrefs.save(u.id, userProfile)
                                 navController.popBackStack()
                             },
                             onBack = { navController.popBackStack() },
@@ -889,15 +879,24 @@ private fun hoyEnChile(): String =
         timeZone = java.util.TimeZone.getTimeZone("America/Santiago")
     }.format(java.util.Date())
 
-/** Rellena los campos vacíos del perfil local con los datos de la cuenta en el backend. */
+/** Los datos editables del servidor prevalecen, incluso cuando se borran en la web. */
 private fun UserProfile.completarCon(u: Usuario): UserProfile = copy(
     name = u.nombreCompleto,
     email = u.email,
-    phone = phone.ifBlank { u.telefono },
-    region = region.ifBlank { u.region },
-    city = city.ifBlank { u.ciudad },
-    commune = commune.ifBlank { u.comuna },
-    about = about.ifBlank { u.acerca_de },
+    phone = u.telefono,
+    region = u.region,
+    city = u.ciudad,
+    commune = u.comuna,
+    about = u.acerca_de,
+    photoUri = if (u.tiene_foto) ApiClient.fotoUsuario(u.id, u.foto_version) else null,
+    age = u.fecha_nacimiento?.let { fecha ->
+        runCatching {
+            val formato = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            formato.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            formato.isLenient = false
+            formato.parse(fecha)?.let { computeAgeYears(it.time).toString() }
+        }.getOrNull()
+    } ?: age,
 )
 
 /** Adapta un voluntariado de la API al modelo que usa el panel de tutor. */
